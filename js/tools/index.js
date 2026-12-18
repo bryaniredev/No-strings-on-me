@@ -1,0 +1,14 @@
+import * as draw from './draw.js';
+import * as rig from './rig.js';
+import { puppet } from './puppet.js';
+
+export const TOOLS = {
+  draw: [draw.brush, draw.shape, draw.eraser, draw.line, draw.rect, draw.ellipse, draw.picker, draw.transform],
+  rig: [rig.select, rig.cut, rig.pivot, rig.mouth],
+  animate: [puppet],
+};
+
+export function getTool(mode, id) {
+  const list = TOOLS[mode] || [];
+  return list.find((t) => t.id === id) || list[0] || null;
+}

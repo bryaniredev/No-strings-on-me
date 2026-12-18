@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="No Strings">
+<meta name="theme-color" content="#17181e">
+<meta name="description" content="Make cut-out style cartoons with puppet controls: draw or import characters, cut them into limbs, puppeteer them with your fingers and Apple Pencil, and get automatic lip-sync.">
+<title>No Strings On Me · Puppet Animator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <button id="btn-menu" class="icon-btn" title="Menu" aria-label="Menu"></button>
+    <div class="brand" id="project-name" title="Rename project">Untitled cartoon</div>
+    <div class="seg mode-seg" id="mode-seg" role="tablist">
+      <button data-mode="draw" role="tab"><span class="mode-ic" data-icon="brush"></span><span>Draw</span></button>
+      <button data-mode="rig" role="tab"><span class="mode-ic" data-icon="bones"></span><span>Rig</span></button>
+      <button data-mode="animate" role="tab"><span class="mode-ic" data-icon="puppet"></span><span>Animate</span></button>
+    </div>
+    <div class="spacer"></div>
+    <button id="btn-undo" class="icon-btn" title="Undo" aria-label="Undo"></button>
+    <button id="btn-redo" class="icon-btn" title="Redo" aria-label="Redo"></button>
+    <button id="btn-fit" class="icon-btn" title="Fit stage to screen" aria-label="Fit stage"></button>
+    <button id="btn-timeline" class="icon-btn" title="Show / hide timeline" aria-label="Toggle timeline"></button>
+    <button id="btn-panel" class="icon-btn" title="Show / hide side panel" aria-label="Toggle panel"></button>
+  </header>
+  <div id="optionsbar"></div>
+  <main id="main">
+    <nav id="toolbar" aria-label="Tools"></nav>
+    <div id="stage-wrap">
+      <canvas id="stage"></canvas>
+      <div id="hint"></div>
+    </div>
+    <aside id="sidepanel">
+      <section class="panel" id="layers-panel"></section>
+      <section class="panel" id="parts-panel"></section>
+      <section class="panel" id="props-panel"></section>
+    </aside>
+  </main>
+  <section id="timeline">
+    <div id="transport"></div>
+    <div id="tl-wrap"><canvas id="tl-canvas"></canvas></div>
+  </section>
+</div>
+<div id="modal-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file-image" accept="image/*" hidden>
+<input type="file" id="file-audio" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.aac,.ogg" hidden>
+<input type="file" id="file-project" accept=".json,application/json" hidden>
+<noscript><p style="color:#fff;padding:2em">This app needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

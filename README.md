@@ -1,0 +1,49 @@
+# No Strings On Me
+
+A cut-out cartoon studio for the iPad and Apple Pencil. Draw or import characters, cut them into moving parts, then perform them like puppets. Add a voice and the mouths lip-sync automatically.
+
+It runs entirely in the browser (no server, no account). Projects are saved on the device automatically.
+
+## Use it on an iPad
+
+1. Open the GitHub Pages site in Safari.
+2. Tap **Share → Add to Home Screen**. It then opens full screen like an app and works offline.
+
+## How it works
+
+The app has three modes, selected at the top:
+
+**Draw**
+- Brush (Pencil pressure), filled shapes, line, rectangle, ellipse, eraser, colour picker and transform.
+- Import a photo or drawing (the picture button, or drag and drop). If it sits on a plain background, the app offers to remove it.
+- Everything is on **layers**, as in Photoshop: hide, lock, reorder, duplicate, set opacity. Drawing only touches the selected layer and part, so you never have to move other things out of the way. "Dim other layers" helps you focus.
+- Two fingers pan and zoom. Once the Pencil is used, fingers stop drawing (palm rejection); turn on "Finger draws too" if you want them to.
+
+**Rig**
+- **Cut tool**: draw a lasso around an arm, leg or head to make it a separate moving part. The joint is placed where the part meets the body, and you can drag it to adjust. Name the part with one tap.
+- **Circle (wheels)**: draw a circle around a wheel. It becomes a part that rolls when the car moves (or spins all the time).
+- **Joint tool**: drag the dot a part rotates around.
+- **Mouth tool**: tap a face to place a talking mouth, then drag to move or resize it. Choose a style and colours.
+- "Attached to" in the Properties panel sets which part each part hangs from (forearm → upper arm → body).
+
+**Animate**
+- Drag any part to pose it. Use **several fingers to move several limbs at once**.
+- Modes: Auto (limbs rotate at their joints, the body moves the whole character), Rotate, Move, Squash and Reach (IK: drag a hand and the whole arm follows).
+- Press **Rec**. After the countdown, perform the motion live. Record again to layer more motion on other parts: earlier passes are kept. Record at ½× or ¼× speed for precise moves.
+- Keys appear on the timeline. Drag them to retime, tap to select, or type exact values in Properties. Onion skin shows the neighbouring frames.
+
+**Voices and lip-sync**
+- Tap the **mic** to record a voice while the scene plays, or **♪** to import audio. Each clip is analysed and the character that talks gets mouth shapes matched to the sound. Change "Who talks" on the clip.
+
+**Export**
+- Menu → Export video (MP4 where supported, with sound), a single frame as PNG, or every frame as PNGs in a .zip.
+- Menu → Save project file for a backup you can open on another device.
+- Menu → Library: built-in characters, a car and a background, plus anything you save from the Layers panel.
+
+## Development
+
+Plain HTML, CSS and JavaScript modules. No build step. Serve the folder with any static server, for example:
+
+```bash
+python3 -m http.server 8000
+```
