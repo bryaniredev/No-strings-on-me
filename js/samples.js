@@ -2,6 +2,7 @@
 import { createLayer, createPart, createProject, autoOrigin } from './model.js';
 import { ellipsePts, roundRectPts } from './geom.js';
 import { createMouth } from './mouth.js';
+import { createEyes, eyeFromPoly, setGazeKey } from './eyes.js';
 import { setKey } from './anim.js';
 
 const OUT = '#1a1a1a';
@@ -69,6 +70,16 @@ export function buildKid(project, {
   const head = part('Head', null, [s(0), y(408)], headItems);
   for (const q of [legL, legR, armL, armR, head]) q.parentId = body.id;
   head.mouth = createMouth(s(0), y(384), 48);
+  // living eyes: the white ovals and pupils drawn above, taken over so they blink and look around
+  const eyes = createEyes();
+  eyes.lid = skin;
+  eyes.lash = OUT;
+  for (const side of [-1, 1]) {
+    eyes.list.push(eyeFromPoly(ellipsePts(s(24 * side), y(344), 22.75, 26.75, 36), {
+      px: s(17 * side), py: y(348), pr: 4.5, pupil: OUT, white: '#ffffff', lw: 2.5,
+    }));
+  }
+  head.eyes = eyes;
   L.parts.push(legL, legR, body, armL, armR, head);
   autoOrigin(L);
   return L;
@@ -164,5 +175,10 @@ export function buildDemoProject() {
   [[0, 0], [64, 0], [76, -150], [86, -118], [96, -150], [106, -118], [116, -150], [126, -118], [140, -150], [160, 0]]
     .forEach(([f, r]) => setKey(armR, f, P(r), 's'));
   [[0, 0], [64, 0], [80, -9], [140, -9], [160, 4], [200, 0]].forEach(([f, r]) => setKey(head, f, P(r), 's'));
+  // both kids watch the car arrive, then follow it as it leaves (w: 0 = straight ahead)
+  const head2 = kid2.parts.find((q) => q.name === 'Head');
+  const look = (eyes, keys) => keys.forEach(([f, x, y, w]) => setGazeKey(eyes, f, { x, y, w }, 's'));
+  look(head.eyes, [[0, 0, 0, 0], [20, 200, 560, 1], [58, 760, 560, 1], [172, 760, 560, 1], [210, 1500, 560, 1], [236, 1500, 560, 0]]);
+  look(head2.eyes, [[0, 0, 0, 0], [30, 300, 560, 1], [60, 760, 560, 1], [176, 760, 560, 1], [212, 1500, 560, 1], [238, 1500, 560, 0]]);
   return p;
 }

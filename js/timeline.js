@@ -36,8 +36,12 @@ function buildRows() {
   for (const layer of [...p.layers].reverse()) {
     const open = (tl.expanded.has(layer.id) || layer.id === app.activeLayerId) && !tl.collapsed.has(layer.id);
     rows.push({ type: 'layer', layer, h: ROW_H, open });
-    if (open && layer.parts.length > 1) {
-      for (const part of [...layer.parts].reverse()) rows.push({ type: 'part', layer, part, h: ROW_H - 2 });
+    if (open) {
+      const gaze = (part) => { if (part.eyes && part.eyes.keys.length) rows.push({ type: 'gaze', layer, part, h: ROW_H - 4 }); };
+      for (const part of [...layer.parts].reverse()) {
+        if (layer.parts.length > 1) rows.push({ type: 'part', layer, part, h: ROW_H - 2 });
+        gaze(part);
+      }
     }
   }
   let y = 0;
@@ -86,8 +90,8 @@ function draw() {
     const y = rowY(r);
     if (y > H || y + r.h < RULER_H) continue;
     const active = (r.type === 'layer' && r.layer.id === app.activeLayerId && (!app.activePartId || r.layer.parts.length <= 1)) ||
-      (r.type === 'part' && r.part.id === app.activePartId);
-    ctx.fillStyle = active ? 'rgba(255,138,61,0.10)' : r.type === 'part' ? '#1f2129' : '#22242d';
+      ((r.type === 'part' || r.type === 'gaze') && r.part.id === app.activePartId);
+    ctx.fillStyle = active ? 'rgba(255,138,61,0.10)' : r.type === 'layer' ? '#22242d' : '#1f2129';
     ctx.fillRect(0, y, W, r.h);
     ctx.fillStyle = '#2c3040';
     ctx.fillRect(0, y + r.h - 1, W, 1);
@@ -143,13 +147,13 @@ function draw() {
   for (const r of tl.rows) {
     const y = rowY(r);
     if (y > H || y + r.h < RULER_H) continue;
-    const active = (r.type === 'layer' && r.layer.id === app.activeLayerId) || (r.type === 'part' && r.part.id === app.activePartId);
-    ctx.fillStyle = active ? '#3a2b22' : r.type === 'part' ? '#1f2129' : '#262934';
+    const active = (r.type === 'layer' && r.layer.id === app.activeLayerId) || ((r.type === 'part' || r.type === 'gaze') && r.part.id === app.activePartId);
+    ctx.fillStyle = active ? '#3a2b22' : r.type === 'layer' || r.type === 'audio' ? '#262934' : '#1f2129';
     ctx.fillRect(0, y, HEADER_W, r.h);
     ctx.fillStyle = '#2c3040';
     ctx.fillRect(0, y + r.h - 1, HEADER_W, 1);
     ctx.fillStyle = active ? '#ffb27e' : '#dfe2ec';
-    ctx.font = `${r.type === 'part' ? 12 : 13}px -apple-system, system-ui, sans-serif`;
+    ctx.font = `${r.type === 'part' || r.type === 'gaze' ? 12 : 13}px -apple-system, system-ui, sans-serif`;
     let label = '', x = 10;
     if (r.type === 'audio') { label = '🎙 Voices & sound'; }
     else if (r.type === 'layer') {
@@ -161,7 +165,8 @@ function draw() {
       x = 24;
       label = r.layer.name;
       if (!r.layer.visible) ctx.globalAlpha = 0.45;
-    } else { x = 34; label = r.part.name; }
+    } else if (r.type === 'gaze') { x = r.layer.parts.length > 1 ? 46 : 34; label = `◎ ${r.part.name} look`; ctx.fillStyle = '#ffb27e'; }
+    else { x = 34; label = r.part.name; }
     ctx.fillText(ellipsize(ctx, label, HEADER_W - x - 6), x, y + r.h / 2);
     ctx.globalAlpha = 1;
   }
@@ -193,11 +198,15 @@ function diamond(ctx, x, y, r, fill, stroke) {
 function drawKeysRow(r, y) {
   const { ctx } = tl;
   const cy = y + r.h / 2;
-  const obj = r.type === 'layer' ? r.layer : r.part;
+  const obj = objForRow(r);
+  const tint = r.type === 'layer' ? '#4cc3ff' : r.type === 'gaze' ? '#ffb27e' : '#e8eaf2';
   // summary of part keys on a collapsed layer row
   if (r.type === 'layer' && (!r.open || r.layer.parts.length <= 1)) {
     const seen = new Set();
-    for (const part of r.layer.parts) for (const k of part.keys) seen.add(k.f);
+    for (const part of r.layer.parts) {
+      for (const k of part.keys) seen.add(k.f);
+      if (part.eyes) for (const k of part.eyes.keys) seen.add(k.f);
+    }
     ctx.fillStyle = '#6d7390';
     for (const f of seen) {
       const x = fx(f);
@@ -208,7 +217,7 @@ function drawKeysRow(r, y) {
   // spans between keys
   const keys = obj.keys;
   if (keys.length > 1) {
-    ctx.fillStyle = r.type === 'layer' ? 'rgba(76,195,255,0.18)' : 'rgba(255,255,255,0.08)';
+    ctx.fillStyle = r.type === 'layer' ? 'rgba(76,195,255,0.18)' : r.type === 'gaze' ? 'rgba(255,178,126,0.12)' : 'rgba(255,255,255,0.08)';
     ctx.fillRect(fx(keys[0].f), cy - 3, (keys[keys.length - 1].f - keys[0].f) * tl.ppf, 6);
   }
   const dense = tl.ppf < 3;
@@ -217,9 +226,17 @@ function drawKeysRow(r, y) {
     if (x < HEADER_W - 8 || x > tl.w + 8) continue;
     const sel = app.selKeys.has(`${obj.id}|${k.f}`);
     if (dense && !sel) {
-      ctx.fillStyle = r.type === 'layer' ? '#4cc3ff' : '#e8eaf2';
+      ctx.fillStyle = tint;
       ctx.fillRect(x - 1, cy - 4, 2, 8);
-    } else diamond(ctx, x, cy, sel ? 7 : 5.5, sel ? '#ff8a3d' : r.type === 'layer' ? '#4cc3ff' : '#e8eaf2', '#111');
+    } else if (r.type === 'gaze') {
+      ctx.beginPath();
+      ctx.arc(x, cy, sel ? 6.5 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = sel ? '#ff8a3d' : k.w > 0 ? tint : '#1f2129';
+      ctx.fill();
+      ctx.strokeStyle = sel ? '#111' : tint;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else diamond(ctx, x, cy, sel ? 7 : 5.5, sel ? '#ff8a3d' : tint, '#111');
   }
 }
 
@@ -289,7 +306,7 @@ export function redrawTimeline() {
 
 // ---------------- interaction ----------------
 function objForRow(r) {
-  return r.type === 'layer' ? r.layer : r.type === 'part' ? r.part : null;
+  return r.type === 'layer' ? r.layer : r.type === 'part' ? r.part : r.type === 'gaze' ? r.part.eyes : null;
 }
 
 function hitKey(r, x) {
@@ -357,7 +374,7 @@ function onDown(e) {
         return;
       }
       selectLayer(r.layer.id);
-    } else if (r.type === 'part') selectPart(r.layer.id, r.part.id);
+    } else if (r.type === 'part' || r.type === 'gaze') selectPart(r.layer.id, r.part.id);
     return;
   }
   if (r && r.type === 'audio') {
@@ -371,7 +388,7 @@ function onDown(e) {
     }
     if (app.selectedClipId) { app.selectedClipId = null; emit('audio'); }
   }
-  if (r && (r.type === 'layer' || r.type === 'part')) {
+  if (r && (r.type === 'layer' || r.type === 'part' || r.type === 'gaze')) {
     const k = hitKey(r, x);
     const obj = objForRow(r);
     if (k) {
@@ -380,7 +397,7 @@ function onDown(e) {
         app.selKeys.clear();
         app.selKeys.add(id);
       }
-      if (r.type === 'part') selectPart(r.layer.id, r.part.id);
+      if (r.type === 'part' || r.type === 'gaze') selectPart(r.layer.id, r.part.id);
       else selectLayer(r.layer.id);
       // snapshot every selected key's object for live dragging
       const groups = new Map();
@@ -407,6 +424,8 @@ function findObj(id) {
     if (l.id === id) return l;
     const part = findPart(l, id);
     if (part) return part;
+    const eyed = l.parts.find((q) => q.eyes && q.eyes.id === id);
+    if (eyed) return eyed.eyes;
   }
   return null;
 }

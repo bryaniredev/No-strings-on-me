@@ -10,9 +10,9 @@ import { checkpoint } from './history.js';
 import { icon } from './icons.js';
 import {
   h, iconBtn, popMenu, promptDialog, confirmDialog, toast, sliderControl, selectControl, segControl,
-  toggleControl, numberControl,
+  toggleControl, numberControl, colorControl,
 } from './ui.js';
-import { requestRender } from './editor.js';
+import { requestRender, partWorld } from './editor.js';
 import { nextPartName, makeWheel, centerPivot } from './tools/rig.js';
 import { createMouth } from './mouth.js';
 import { translateM } from './geom.js';
@@ -22,6 +22,7 @@ import { importImagePicker, removeBackgroundDialog } from './imageio.js';
 import { openLibrary, saveLayerToLibrary } from './library.js';
 import { reanalyzeClip, deleteClip } from './voice.js';
 import { setFrame } from './player.js';
+import { setGazeKey, gazeNow, eyesCenter, MIN_BLINK_GAP } from './eyes.js';
 
 const layersEl = () => document.getElementById('layers-panel');
 const partsEl = () => document.getElementById('parts-panel');
@@ -210,6 +211,7 @@ function renderParts() {
         }),
         h('span', { class: 'name' }, depth ? '└ ' : '', q.name),
         q.mouth ? h('span', { class: 'badge', title: 'Talks (has a mouth)', html: icon('mouth', 16) }) : null,
+        q.eyes && q.eyes.list.length ? h('span', { class: 'badge', title: 'Eyes blink and look', html: icon('eyes', 16) }) : null,
         q.spin && q.spin.mode !== 'none' ? h('span', { class: 'badge', title: 'Spins', html: icon('wheel', 16) }) : null,
         q.keys.length ? h('span', { class: 'badge', title: 'Animated', html: icon('key', 16) }) : null);
       row.addEventListener('click', () => selectPart(layer.id, q.id));
@@ -329,6 +331,63 @@ function mouthProps(layer, part) {
   return g;
 }
 
+// Make the eyes look straight ahead from the current frame on (a gaze key).
+export function lookAhead(part) {
+  const eyes = part && part.eyes;
+  if (!eyes) return;
+  checkpoint();
+  const layer = activeLayer();
+  const g = gazeNow(eyes, currentFrame(), null);
+  const [mx, my] = layer ? eyesCenter(eyes, partWorld(layer, part)) : [0, 0];
+  setGazeKey(eyes, app.frame, { x: g ? g.x : mx, y: g ? g.y : my, w: 0 });
+  changed('keys');
+  emit('keys');
+  requestRender();
+}
+
+function eyesProps(layer, part) {
+  const g = h('div', { class: 'prop-group' }, h('h4', null, icon('eyes', 16), 'Eyes'));
+  const goTool = () => { app.mode = 'rig'; app.tools.rig = 'eyes'; emit('mode'); };
+  const eyes = part.eyes;
+  if (!eyes || !eyes.list.length) {
+    g.append(h('p', { class: 'help-text' }, 'Make this character’s eyes blink by themselves and look around. Tap the white of each eye with the Eyes tool.'));
+    g.append(h('div', { class: 'prop-row' }, h('button', {
+      class: 'btn small primary',
+      onclick: () => { goTool(); toast('Tap the white of each eye. No eye whites? Tap where an eye should go.', 4200); },
+    }, 'Add eyes')));
+    return g;
+  }
+  const redraw = () => { changed('eyes'); requestRender(); };
+  g.append(h('div', { class: 'prop-row' },
+    app.mode === 'rig' && app.tools.rig === 'eyes' ? null : h('button', { class: 'btn small', onclick: goTool }, 'Adjust eyes'),
+    h('button', { class: 'btn small danger', onclick: () => { checkpoint(); part.eyes = null; changed('eyes'); emit('parts'); requestRender(); } }, 'Remove')));
+  g.append(toggleControl('Blink by themselves', eyes.blink, (v) => { checkpoint(); eyes.blink = v; redraw(); queueProps(); }));
+  if (eyes.blink) {
+    g.append(sliderControl('Blink gap', eyes.gapMax, MIN_BLINK_GAP, 15, 0.5, (v) => { eyes.gapMax = v; redraw(); },
+      (v) => `${MIN_BLINK_GAP}–${(+v).toFixed(1).replace('.0', '')} s`));
+    g.append(h('div', { class: 'prop-row' }, h('button', {
+      class: 'btn small',
+      onclick: () => { checkpoint(); eyes.seed = Math.floor(Math.random() * 1e9); redraw(); toast('New random blink timing.'); },
+    }, 'Shuffle blink timing')));
+  }
+  g.append(sliderControl('Pupil size', eyes.pupilScale, 0.4, 2, 0.05, (v) => { eyes.pupilScale = v; redraw(); }, (v) => `${Math.round(v * 100)}%`));
+  const first = eyes.list[0];
+  g.append(h('div', { class: 'prop-row' },
+    colorControl('Pupils', first.pupil, (v) => { eyes.list.forEach((e) => { e.pupil = v; }); redraw(); }),
+    colorControl('Eyelids', eyes.lid, (v) => { eyes.lid = v; redraw(); }),
+    toggleControl('Shine', !!first.shine, (v) => { checkpoint(); eyes.list.forEach((e) => { e.shine = v; }); redraw(); })));
+  const n = eyes.keys.length;
+  g.append(h('p', { class: 'help-text' }, n
+    ? `Gaze is animated (${n} key${n > 1 ? 's' : ''}). In Animate mode drag the ◎ between the eyes to change where they look.`
+    : 'Looking straight ahead. In Animate mode drag the ◎ between the eyes to make them look somewhere (press Rec to perform it).'));
+  if (app.mode === 'animate') {
+    g.append(h('div', { class: 'prop-row' },
+      h('button', { class: 'btn small', onclick: () => lookAhead(part) }, 'Look straight ahead here'),
+      n ? h('button', { class: 'btn small danger', onclick: () => { checkpoint(); eyes.keys = []; changed('keys'); emit('keys'); requestRender(); } }, 'Clear gaze') : null));
+  }
+  return g;
+}
+
 function poseProps(layer, part) {
   const obj = part || layer;
   const f = currentFrame();
@@ -430,6 +489,7 @@ function renderProps() {
     if (part) {
       body.append(partProps(layer, part));
       if (app.mode !== 'animate' || part.mouth) body.append(mouthProps(layer, part));
+      if (app.mode !== 'animate' || part.eyes) body.append(eyesProps(layer, part));
       if (app.mode === 'rig' || (part.spin && part.spin.mode !== 'none')) body.append(spinProps(part));
     }
     body.append(layerProps(layer));
@@ -453,6 +513,7 @@ export function initPanels() {
   on('selection', all);
   on('mode', () => { renderParts(); queueProps(); });
   on('keys', () => { renderParts(); queueProps(); });
+  on('eyes', queueProps);
   on('audio', queueProps);
   on('frame', () => { if (!app.playing && app.mode === 'animate') queueProps(); });
   on('play', () => { if (!app.playing) queueProps(); });

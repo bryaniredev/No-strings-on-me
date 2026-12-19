@@ -13,6 +13,7 @@ import {
   createPart, partBBox, itemBBox, deepClone, findPart, touchPart,
 } from '../model.js';
 import { createMouth } from '../mouth.js';
+import { createEyes } from '../eyes.js';
 import { h, toast } from '../ui.js';
 
 const touchTol = (p) => (p.type === 'touch' ? 14 : 6) / ed.view.zoom;
@@ -185,6 +186,18 @@ export function performCut(polyStage) {
   // children whose joint sits inside the cut piece now hang from it
   for (const q of layer.parts) {
     if (q.parentId === src.id && pointInPoly(q.pivot.x, q.pivot.y, lasso)) q.parentId = np.id;
+  }
+  if (src.eyes && src.eyes.list.some((e) => pointInPoly(e.cx, e.cy, lasso))) {
+    const inCut = (e) => pointInPoly(e.cx, e.cy, lasso);
+    const staying = src.eyes.list.filter((e) => !inCut(e));
+    if (!staying.length) {
+      np.eyes = src.eyes;
+      src.eyes = null;
+    } else {
+      // some eyes go with the new part: same look and same blink timing, so they stay in step
+      np.eyes = { ...JSON.parse(JSON.stringify(src.eyes)), id: createEyes().id, list: src.eyes.list.filter(inCut) };
+      src.eyes.list = staying;
+    }
   }
   if (src.mouth && pointInPoly(src.mouth.x, src.mouth.y, lasso)) {
     np.mouth = src.mouth;

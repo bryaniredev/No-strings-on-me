@@ -10,6 +10,8 @@ const easeFns = {
   h: () => 0,
 };
 
+export const ease = (e, t) => (easeFns[e] || easeFns.l)(t);
+
 function findIndex(keys, frame) {
   // last index with keys[i].f <= frame
   let lo = 0, hi = keys.length - 1;
@@ -65,7 +67,7 @@ export function removeKey(obj, frame) {
   const i = obj.keys.findIndex((k) => k.f === frame);
   if (i >= 0) {
     const [k] = obj.keys.splice(i, 1);
-    if (!obj.keys.length) obj.base = copyPose(k);
+    if (!obj.keys.length && obj.base) obj.base = copyPose(k); // eyes have no base pose: no keys = straight ahead
     return true;
   }
   return false;

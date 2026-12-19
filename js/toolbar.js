@@ -8,6 +8,8 @@ import {
 import { flipContent, centerContent } from './tools/draw.js';
 import { centerPivot, makeWheel } from './tools/rig.js';
 import { curve } from './tools/curve.js';
+import { eyesTool } from './tools/eyestool.js';
+import { lookAhead } from './panels.js';
 import { requestRender } from './editor.js';
 import { importImagePicker, removeBackgroundDialog } from './imageio.js';
 import { MOUTH_STYLES } from './mouth.js';
@@ -153,15 +155,28 @@ function buildOptions() {
           sliderControl('Tilt', m.rot || 0, -45, 45, 1, upd('rot'), (v) => `${v}°`));
       } else add(h('span', { class: 'ob-tip' }, 'Tap the face where the mouth should go. Then add a voice in the timeline (mic button) for automatic lip-sync.'));
     }
+    if (id === 'eyes') {
+      const sel = eyesTool.selected();
+      if (sel) {
+        add(h('button', { class: 'btn small danger', onclick: () => eyesTool.removeSelected() }, 'Remove this eye'),
+          sliderControl('Pupil size', sel.part.eyes.pupilScale, 0.4, 2, 0.05, (v) => { sel.part.eyes.pupilScale = v; changed('eyes'); requestRender(); }, (v) => `${Math.round(v * 100)}%`),
+          sep());
+      }
+      add(h('span', { class: 'ob-tip' }, 'Tap the white of each eye: it will blink and can look around. No eye whites? Tap where an eye should go.'));
+    }
     add(sep(), toggleControl('Dim other layers', s.dimOthers, (v) => { set('dimOthers')(v); requestRender(); }));
   } else if (app.mode === 'animate') {
+    const L = activeLayer();
+    const eyed = L && L.parts.find((q) => q.eyes && q.eyes.list.length);
     add(segControl([
       { value: 'auto', label: 'Auto', icon: 'auto', title: 'Limbs rotate at their joints, the body moves the whole character' },
       { value: 'rotate', label: 'Rotate', icon: 'rotate' },
       { value: 'move', label: 'Move', icon: 'move' },
       { value: 'scale', label: 'Squash', icon: 'scale' },
       { value: 'ik', label: 'Reach (IK)', icon: 'ik', title: 'Drag a hand or foot and the whole limb follows' },
-    ], s.puppetMode, set('puppetMode')),
+      { value: 'look', label: 'Look', icon: 'look', title: 'Drag anywhere: the eyes look at that spot' },
+    ], s.puppetMode, (v) => { set('puppetMode')(v); requestRender(); }),
+    eyed ? h('button', { class: 'btn small', onclick: () => lookAhead(eyed) }, 'Look ahead') : null,
     sep(),
     toggleControl('Joints', s.showJoints, (v) => { set('showJoints')(v); requestRender(); }),
     toggleControl('Onion skin', s.onion, (v) => { set('onion')(v); requestRender(); }, 'onion'),
@@ -203,6 +218,7 @@ export function initToolbar() {
   on('selection', buildOptions);
   on('parts', buildOptions);
   on('curve', buildOptions);
+  on('eyes', buildOptions);
   on('project', () => { buildToolbar(); buildOptions(); });
   on('pen', buildOptions);
   on('settings', (k) => {

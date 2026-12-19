@@ -8,6 +8,30 @@ import { computeWorlds, getPose, parentWorld, layerMatrix } from '../scene.js';
 import { apply, applyVec, inv, angleOf, normAngle, dist, clamp } from '../geom.js';
 import { findPart } from '../model.js';
 import { copyPose, setKey, removeKeysInRange, simplifyKeys } from '../anim.js';
+import { eyesCenter, gazeNow, setGazeKey, simplifyGazeKeys } from '../eyes.js';
+import { activeLayer } from '../app.js';
+import { toast } from '../ui.js';
+
+const GAZE_DEAD_PX = 14; // a focal point this close to the eyes (on screen) means "straight ahead"
+
+// The gaze handles of the selected character: one per part with eyes.
+function gazeTargets() {
+  const layer = activeLayer();
+  if (!layer || !layer.visible || layer.locked) return [];
+  const worlds = ed.worlds.get(layer.id);
+  if (!worlds) return [];
+  const out = [];
+  for (const part of layer.parts) {
+    const eyes = part.eyes;
+    if (!eyes || !eyes.list.length || part.visible === false || !worlds.get(part.id)) continue;
+    const M = eyesCenter(eyes, worlds.get(part.id));
+    const g = gazeNow(eyes, currentFrame(), app.overrides);
+    const w = g ? g.w : 0;
+    const H = w > 0 ? [M[0] + (g.x - M[0]) * w, M[1] + (g.y - M[1]) * w] : M;
+    out.push({ layer, part, eyes, M, H, w });
+  }
+  return out;
+}
 
 const opts = () => ({ overrides: app.overrides, fps: app.project.fps });
 
@@ -38,11 +62,54 @@ export const puppet = {
     const tol = (p.type === 'touch' ? 16 : 6) / ed.view.zoom;
     return hitTest(app.project, p.x, p.y, { worlds: ed.worlds, skipLocked: true, tol, q: ed.q });
   },
+  hitGaze(p) {
+    const ts = gazeTargets();
+    if (!ts.length) return null;
+    if (app.settings.puppetMode === 'look') {
+      // anywhere: the character whose eyes are nearest
+      let best = ts[0], bd = Infinity;
+      for (const t of ts) { const dd = dist(t.M[0], t.M[1], p.x, p.y); if (dd < bd) { bd = dd; best = t; } }
+      return { ...best, direct: true };
+    }
+    if (!app.settings.showJoints) return null; // the ◎ handles are hidden with the joints
+    const r = p.type === 'touch' ? 24 : 15;
+    for (const t of ts) {
+      const [x, y] = toScreen(t.H[0], t.H[1]);
+      if (Math.hypot(x - p.sx, y - p.sy) <= r) return t;
+    }
+    return null;
+  },
   wantsPointer(p) {
-    return !!this.hit(p);
+    return !!(this.hitGaze(p) || this.hit(p));
+  },
+
+  gazeFrom(d, p) {
+    const fx = p.x + d.off[0], fy = p.y + d.off[1];
+    const worlds = computeWorlds(d.layer, currentFrame(), opts());
+    const M = eyesCenter(d.eyes, worlds.get(d.part.id));
+    const [ax, ay] = toScreen(M[0], M[1]), [bx, by] = toScreen(fx, fy);
+    const w = Math.hypot(ax - bx, ay - by) < GAZE_DEAD_PX ? 0 : 1;
+    return { x: fx, y: fy, w };
+  },
+
+  downGaze(p, t) {
+    for (const d of this.drags.values()) if (d.eyes === t.eyes) return;
+    if (!this.drags.size && !app.recording && !app.playing) checkpoint();
+    if (app.activePartId !== t.part.id) selectPart(t.layer.id, t.part.id);
+    const off = t.direct ? [0, 0] : [t.H[0] - p.x, t.H[1] - p.y];
+    const d = { id: p.id, kind: 'gaze', layer: t.layer, part: t.part, eyes: t.eyes, objs: [t.eyes], off, lastRec: new Map(), recStart: new Map() };
+    app.overrides.set(t.eyes.id, this.gazeFrom(d, p));
+    this.drags.set(p.id, d);
+    if (app.recording) this.recordDrag(d, Math.round(app.frameF));
   },
 
   down(p) {
+    const gt = this.hitGaze(p);
+    if (gt) { this.downGaze(p, gt); return; }
+    if (app.settings.puppetMode === 'look') {
+      toast('This character has no eyes yet: Rig mode → Eyes tool, then tap each eye.', 4000);
+      return;
+    }
     const hit = this.hit(p);
     if (!hit) return;
     const { layer, part } = hit;
@@ -85,6 +152,7 @@ export const puppet = {
   move(p) {
     const d = this.drags.get(p.id);
     if (!d) return;
+    if (d.kind === 'gaze') { app.overrides.set(d.eyes.id, this.gazeFrom(d, p)); return; }
     const frame = currentFrame();
     const { layer, part } = d;
     const sp = d.startPose;
@@ -145,6 +213,17 @@ export const puppet = {
   },
 
   recordDrag(d, fi) {
+    if (d.kind === 'gaze') {
+      const g = app.overrides.get(d.eyes.id);
+      if (!g) return;
+      const last = d.lastRec.get(d.eyes.id);
+      const from = last == null ? fi : last + 1;
+      if (fi >= from) removeKeysInRange(d.eyes, from, fi);
+      setGazeKey(d.eyes, fi, g, 'l');
+      d.lastRec.set(d.eyes.id, fi);
+      if (!d.recStart.has(d.eyes.id)) d.recStart.set(d.eyes.id, fi);
+      return;
+    }
     for (const obj of d.objs) {
       const pose = app.overrides.get(obj.id);
       if (!pose) continue;
@@ -160,7 +239,10 @@ export const puppet = {
   finishRecording(d) {
     for (const obj of d.objs) {
       const a = d.recStart.get(obj.id), b = d.lastRec.get(obj.id);
-      if (a != null && b != null) simplifyKeys(obj, a, b);
+      if (a != null && b != null) {
+        if (d.kind === 'gaze') simplifyGazeKeys(obj, a, b);
+        else simplifyKeys(obj, a, b);
+      }
     }
     d.recStart.clear();
     d.lastRec.clear();
@@ -184,7 +266,9 @@ export const puppet = {
     } else if (!app.playing && !app.countdown) {
       for (const obj of d.objs) {
         const pose = app.overrides.get(obj.id);
-        if (pose) setKey(obj, app.frame, pose);
+        if (!pose) continue;
+        if (d.kind === 'gaze') setGazeKey(obj, app.frame, pose);
+        else setKey(obj, app.frame, pose);
       }
     }
     for (const obj of d.objs) {
@@ -196,6 +280,41 @@ export const puppet = {
     requestRender();
   },
 
+  // The ◎ focal point: between the eyes = straight ahead; drag it away and the pupils follow.
+  drawGaze(ctx) {
+    const look = app.settings.puppetMode === 'look';
+    const dragging = [...this.drags.values()].some((d) => d.kind === 'gaze');
+    if (!look && !dragging && !app.settings.showJoints) return;
+    if (app.playing && !app.recording) return;
+    const dpr = ed.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const t of gazeTargets()) {
+      const [mx, my] = toScreen(t.M[0], t.M[1]).map((v) => v * dpr);
+      const [hx, hy] = toScreen(t.H[0], t.H[1]).map((v) => v * dpr);
+      if (t.w > 0) {
+        ctx.setLineDash([5 * dpr, 4 * dpr]);
+        ctx.strokeStyle = 'rgba(255,138,61,0.9)';
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(mx, my, 3 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,138,61,0.9)'; ctx.fill();
+      }
+      const r = 11 * dpr;
+      ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(20,20,28,0.35)'; ctx.fill();
+      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 2 * dpr; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx - r - 4 * dpr, hy); ctx.lineTo(hx - r * 0.45, hy);
+      ctx.moveTo(hx + r * 0.45, hy); ctx.lineTo(hx + r + 4 * dpr, hy);
+      ctx.moveTo(hx, hy - r - 4 * dpr); ctx.lineTo(hx, hy - r * 0.45);
+      ctx.moveTo(hx, hy + r * 0.45); ctx.lineTo(hx, hy + r + 4 * dpr);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx, hy, 2.5 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff8a3d'; ctx.fill();
+    }
+  },
+
   cancel(p) {
     const d = this.drags.get(p.id);
     if (!d) return;
@@ -205,7 +324,9 @@ export const puppet = {
   },
 
   overlay(ctx) {
+    this.drawGaze(ctx);
     for (const d of this.drags.values()) {
+      if (d.kind === 'gaze') continue;
       const worlds = ed.worlds.get(d.layer.id);
       if (!worlds) continue;
       if (d.mode.startsWith('layer')) {

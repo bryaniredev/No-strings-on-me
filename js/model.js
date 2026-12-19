@@ -4,7 +4,7 @@
 // Layer   { id, name, visible, locked, opacity, origin{x,y}, base pose, keys[], parts[] }
 //           parts are in draw order (index 0 = furthest back)
 // Part    { id, name, parentId, pivot{x,y}, items[], clips[], visible, base pose, keys[],
-//           spin{mode,speed,radius}|null, mouth{...}|null, v (content version) }
+//           spin{mode,speed,radius}|null, mouth{...}|null, eyes{...}|null (see eyes.js), v (content version) }
 // Items live in "rest space" (the layer's un-posed coordinates, the same as stage coordinates
 // when nothing is animated):
 //   stroke { type:'stroke', pts:[x,y,p,...], color, w, pr (pressure), erase? }
@@ -15,6 +15,7 @@ import {
   ident, mul, apply, det, matAngle, transformPts, ptsBBox, bboxUnion, bboxIntersect,
   transformBBox, applyVec,
 } from './geom.js';
+import { transformEyes, normalizeEyes } from './eyes.js';
 
 const SESSION = Math.random().toString(36).slice(2, 7);
 let vCounter = 0;
@@ -72,6 +73,7 @@ export function createPart(name, parentId = null) {
     keys: [],
     spin: null,
     mouth: null,
+    eyes: null,
     v: nextV(),
   };
 }
@@ -184,6 +186,7 @@ export function transformPartGeometry(part, m, { keys = false } = {}) {
   const [px, py] = apply(m, part.pivot.x, part.pivot.y);
   part.pivot = { x: px, y: py };
   if (part.mouth) transformMouth(part.mouth, m);
+  if (part.eyes) transformEyes(part.eyes, m);
   if (keys) {
     const mirror = det(m) < 0;
     const fix = (k) => {
@@ -214,6 +217,11 @@ export function cloneLayer(layer) {
     p.id = map[p.id];
     if (p.parentId) p.parentId = map[p.parentId] || null;
     for (const it of p.items) if (it.cutId && map[it.cutId]) it.cutId = map[it.cutId];
+    if (p.eyes) {
+      // a copy is a new character: its own gaze track and its own blink timing
+      p.eyes.id = uid('E');
+      p.eyes.seed = Math.floor(Math.random() * 1e9);
+    }
     p.v = nextV();
   }
   return L;
@@ -245,6 +253,7 @@ export function normalizeProject(p) {
       P.base = P.base || pose0();
       P.pivot = P.pivot || { x: 0, y: 0 };
       if (P.visible === undefined) P.visible = true;
+      if (P.eyes) normalizeEyes(P.eyes);
       P.v = nextV();
     }
   }
