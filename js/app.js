@@ -21,6 +21,7 @@ export const app = {
     outline: '#1a1a1a',
     outlineWidth: 4,
     shapeOutline: true,
+    curveFill: true,
     size: 8,
     smoothing: 0.45,
     pressure: true,

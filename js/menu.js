@@ -12,6 +12,7 @@ import { openLibrary } from './library.js';
 import { importImagePicker } from './imageio.js';
 import { analyzeBuffer } from './lipsync.js';
 import { decodeAsset } from './audio.js';
+import { openWatch } from './present.js';
 
 export function openMainMenu(anchor) {
   popMenu(anchor, [
@@ -20,6 +21,7 @@ export function openMainMenu(anchor) {
     { label: 'My projects…', icon: 'folder', onClick: openProjects },
     { label: 'Open the demo scene', icon: 'sparkle', onClick: openDemo },
     '-',
+    { label: 'Watch full screen', icon: 'play', onClick: openWatch },
     { label: 'Export video…', icon: 'film', onClick: openExportDialog },
     { label: 'Export this frame (PNG)', icon: 'camera', onClick: exportFramePNG },
     '-',

@@ -1,9 +1,10 @@
 import * as draw from './draw.js';
 import * as rig from './rig.js';
 import { puppet } from './puppet.js';
+import { curve } from './curve.js';
 
 export const TOOLS = {
-  draw: [draw.brush, draw.shape, draw.eraser, draw.line, draw.rect, draw.ellipse, draw.picker, draw.transform],
+  draw: [draw.brush, draw.shape, curve, draw.eraser, draw.line, draw.rect, draw.ellipse, draw.picker, draw.transform],
   rig: [rig.select, rig.cut, rig.pivot, rig.mouth],
   animate: [puppet],
 };

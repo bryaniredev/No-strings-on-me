@@ -7,6 +7,7 @@ import {
 } from './ui.js';
 import { flipContent, centerContent } from './tools/draw.js';
 import { centerPivot, makeWheel } from './tools/rig.js';
+import { curve } from './tools/curve.js';
 import { requestRender } from './editor.js';
 import { importImagePicker, removeBackgroundDialog } from './imageio.js';
 import { MOUTH_STYLES } from './mouth.js';
@@ -90,6 +91,23 @@ function buildOptions() {
   if (app.mode === 'draw') {
     if (id === 'brush') add(colorRow(), sep(), sliderControl('Size', s.size, 1, 80, 0.5, set('size')), sliderControl('Smooth', s.smoothing, 0, 1, 0.05, set('smoothing'), (v) => `${Math.round(v * 100)}%`), toggleControl('Pencil pressure', s.pressure, set('pressure')));
     else if (id === 'shape') add(colorRow('color', 'Fill'), sep(), outlineControls(), h('span', { class: 'ob-tip' }, 'Draw a closed shape — it fills in like cut paper'));
+    else if (id === 'curve') {
+      const cs = curve.s;
+      if (cs) {
+        // editing controls first so they stay visible on a narrow screen
+        add(h('button', { class: 'btn small primary', onclick: () => curve.finish() }, 'Done'));
+        if (cs.sel != null) {
+          const type = cs.types[cs.sel] === 'smooth' ? 'smooth' : 'sharp';
+          add(segControl([{ value: 'sharp', label: 'Sharp' }, { value: 'smooth', label: 'Curved' }], type, (v) => curve.setPointType(v)),
+            h('button', { class: 'btn small', onclick: () => curve.deletePoint() }, 'Delete point'));
+        }
+        add(h('button', { class: 'btn small', onclick: () => curve.setClosed(!cs.item.closed) }, cs.item.closed ? 'Open shape' : 'Close shape'), sep());
+      }
+      add(colorRow(), sep(), sliderControl('Line', s.size, 1, 80, 0.5, set('size')),
+        toggleControl('Fill closed shapes', s.curveFill, (v) => { set('curveFill')(v); buildOptions(); }),
+        s.curveFill ? outlineControls() : null,
+        cs ? null : h('span', { class: 'ob-tip' }, 'Tap = sharp point · drag = curved point · tap the first point to close · tap the last point again to finish'));
+    }
     else if (id === 'rect' || id === 'ellipse') add(colorRow('color', 'Fill'), sep(), outlineControls());
     else if (id === 'line') add(colorRow(), sep(), sliderControl('Width', s.size, 1, 80, 0.5, set('size')));
     else if (id === 'eraser') add(sliderControl('Size', s.eraserSize, 2, 200, 1, set('eraserSize')), toggleControl('Pencil pressure', s.pressure, set('pressure')), h('span', { class: 'ob-tip' }, 'Erases only the selected part'));
@@ -184,6 +202,7 @@ export function initToolbar() {
   on('tool', () => { buildToolbar(); buildOptions(); });
   on('selection', buildOptions);
   on('parts', buildOptions);
+  on('curve', buildOptions);
   on('project', () => { buildToolbar(); buildOptions(); });
   on('pen', buildOptions);
   on('settings', (k) => {

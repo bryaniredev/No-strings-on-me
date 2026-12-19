@@ -109,6 +109,7 @@ export function stop() {
   cancelAnimationFrame(raf);
   handle && handle.stop();
   handle = null;
+  audio.holdPlaybackSession(false);
   const wasRec = app.recording;
   app.playing = false;
   app.recording = false;

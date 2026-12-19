@@ -15,6 +15,8 @@ import { TOOLS } from './tools/index.js';
 import { closeNameChips } from './tools/rig.js';
 import * as storage from './storage.js';
 import { toast } from './ui.js';
+import { openWatch } from './present.js';
+import { curve } from './tools/curve.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -44,6 +46,8 @@ function initTopbar() {
   $('btn-undo').onclick = () => undo();
   $('btn-redo').onclick = () => redo();
   $('btn-fit').onclick = () => fitView();
+  $('btn-watch').innerHTML = `${icon('play', 20)}<span>Watch</span>`;
+  $('btn-watch').onclick = () => openWatch();
   $('btn-timeline').onclick = () => { document.body.classList.toggle('tl-collapsed'); };
   $('btn-panel').onclick = () => {
     const overlay = matchMedia('(max-width: 900px), (orientation: portrait)').matches;
@@ -64,6 +68,9 @@ function initTopbar() {
   const syncName = () => { $('project-name').textContent = app.project ? app.project.name : ''; };
   syncMode();
   on('mode', () => { syncMode(); showHint(HINTS[app.mode]); closeNameChips(); });
+  on('tool', () => {
+    if (app.mode === 'draw' && app.tools.draw === 'curve') showHint('Tap for sharp points, press and drag for curves · tap the first point to close');
+  });
   on('history', syncHistory);
   on('project', () => { syncName(); syncHistory(); });
   on('name', syncName);
@@ -89,6 +96,10 @@ function initShortcuts() {
     if (k === '+' || k === '=') return zoomBy(1.25);
     if (k === '-') return zoomBy(0.8);
     if (k === '0') return fitView();
+    if (curve.s && app.mode === 'draw') {
+      if (k === 'delete' || k === 'backspace') { e.preventDefault(); curve.deletePoint(); return; }
+      if (k === 'enter' || k === 'escape') { e.preventDefault(); curve.finish(); return; }
+    }
     if (k === 'delete' || k === 'backspace') {
       if (app.selKeys.size || app.mode === 'animate') deleteSelectedKeys();
       else if (app.mode === 'rig' && app.activePartId) {

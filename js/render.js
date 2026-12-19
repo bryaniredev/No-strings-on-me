@@ -114,9 +114,23 @@ function drawStroke(ctx, it, color) {
   ctx.fill();
 }
 
+// Cubic Bézier path: 6 numbers per point [inX, inY, x, y, outX, outY].
+export function traceBez(ctx, pts, closed) {
+  const n = pts.length / 6;
+  if (n < 1) return;
+  ctx.moveTo(pts[2], pts[3]);
+  const seg = (i, j) => ctx.bezierCurveTo(pts[i * 6 + 4], pts[i * 6 + 5], pts[j * 6], pts[j * 6 + 1], pts[j * 6 + 2], pts[j * 6 + 3]);
+  for (let i = 0; i < n - 1; i++) seg(i, i + 1);
+  if (closed && n > 1) {
+    seg(n - 1, 0);
+    ctx.closePath();
+  }
+}
+
 function drawPath(ctx, it) {
   ctx.beginPath();
-  tracePath(ctx, it.pts, it.closed, it.smooth);
+  if (it.bez) traceBez(ctx, it.pts, it.closed);
+  else tracePath(ctx, it.pts, it.closed, it.smooth);
   if (it.erase) {
     ctx.fillStyle = '#000';
     ctx.strokeStyle = '#000';

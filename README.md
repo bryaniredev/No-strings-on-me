@@ -15,6 +15,7 @@ The app has three modes, selected at the top:
 
 **Draw**
 - Brush (Pencil pressure), filled shapes, line, rectangle, ellipse, eraser, colour picker and transform.
+- **Curve (Bézier) tool**: tap for a sharp point, press and drag for a curved point. Tap the first point to close the shape (it fills in), or tap the last point again to finish a line. Drag points and handles to adjust, tap the line to add a point, and tap an existing curve later to edit it again.
 - Import a photo or drawing (the picture button, or drag and drop). If it sits on a plain background, the app offers to remove it.
 - Everything is on **layers**, as in Photoshop: hide, lock, reorder, duplicate, set opacity. Drawing only touches the selected layer and part, so you never have to move other things out of the way. "Dim other layers" helps you focus.
 - Two fingers pan and zoom. Once the Pencil is used, fingers stop drawing (palm rejection); turn on "Finger draws too" if you want them to.
@@ -34,6 +35,9 @@ The app has three modes, selected at the top:
 
 **Voices and lip-sync**
 - Tap the **mic** to record a voice while the scene plays, or **♪** to import audio. Each clip is analysed and the character that talks gets mouth shapes matched to the sound. Change "Who talks" on the clip.
+
+**Watch**
+- The orange **Watch** button plays the cartoon full screen with sound from the start, like a slideshow. Tap the picture to pause, drag the bar to jump, and press × (or Esc) to go back.
 
 **Export**
 - Menu → Export video (MP4 where supported, with sound), a single frame as PNG, or every frame as PNGs in a .zip.

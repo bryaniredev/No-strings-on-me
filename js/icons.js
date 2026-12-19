@@ -30,6 +30,7 @@ const P = {
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  pen: '<path d="M4 19C6 7 18 7 20 19"/><path d="M4 19L7.5 7M20 19L16.5 7"/><circle cx="7.5" cy="7" r="1.6"/><circle cx="16.5" cy="7" r="1.6"/><rect x="2.4" y="17.4" width="3.2" height="3.2"/><rect x="18.4" y="17.4" width="3.2" height="3.2"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/><path d="M10 11v6M14 11v6"/>',
   up: '<path d="m6 15 6-6 6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',

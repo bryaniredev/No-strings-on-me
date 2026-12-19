@@ -12,12 +12,69 @@ export function audioCtx() {
   return ctx;
 }
 
+// ---- iPad / iPhone audio session ----
+// Safari treats Web Audio as "ambient" sound by default, so it goes silent while the device is
+// muted (the bell in Control Center / the side switch). Asking for the "playback" session makes it
+// behave like a video player instead. Older iOS without the Audio Session API gets the classic
+// workaround: a silent looping <audio> element held while we play.
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let micActive = false;
+let silentEl = null;
+
+function setSession(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* unsupported */ }
+}
+
+function silentWavURL() {
+  const sr = 8000, n = sr / 2;
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  w(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(buf, 44).fill(128);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
+// Keep the "playback" session while something plays (only needed on iOS without navigator.audioSession).
+export function holdPlaybackSession(on) {
+  if (!isIOS || navigator.audioSession) return;
+  if (on) {
+    if (!silentEl) {
+      silentEl = new Audio(silentWavURL());
+      silentEl.loop = true;
+      silentEl.setAttribute('playsinline', '');
+    }
+    const pr = silentEl.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  } else if (silentEl) silentEl.pause();
+}
+
+// Call this directly inside a tap handler before playing anything.
 export async function resumeAudio() {
+  if (!micActive) {
+    setSession('playback');
+    holdPlaybackSession(true);
+  }
   const c = audioCtx();
   if (c && c.state !== 'running') {
     try { await c.resume(); } catch (e) { /* ignore */ }
   }
   return c;
+}
+
+// After the microphone was used, iOS may leave the old context in a quiet "voice" mode or at the
+// wrong sample rate. Start a fresh one (decoded buffers work with any context).
+function freshContextAfterMic() {
+  micActive = false;
+  setSession('playback');
+  if (ctx) {
+    const old = ctx;
+    ctx = null;
+    try { old.close(); } catch (e) { /* ignore */ }
+  }
 }
 
 export function dataURLToArrayBuffer(dataURL) {
@@ -125,9 +182,17 @@ export const audioTime = () => (ctx ? ctx.currentTime : performance.now() / 1000
 export class MicRecorder {
   async start() {
     if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('Recording is not supported in this browser.');
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
+    micActive = true;
+    setSession('play-and-record');
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch (e) {
+      micActive = false;
+      setSession('playback');
+      throw e;
+    }
     const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
     const mimeType = types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
     this.rec = new MediaRecorder(this.stream, mimeType ? { mimeType } : undefined);
@@ -135,11 +200,13 @@ export class MicRecorder {
     this.rec.ondataavailable = (e) => { if (e.data && e.data.size) this.chunks.push(e.data); };
     this.startedAt = performance.now();
     this.rec.start(250);
-    // live level meter
+    // live level meter, on its own context so the playback context is never tied to the mic
     try {
-      const c = audioCtx();
-      const srcNode = c.createMediaStreamSource(this.stream);
-      this.analyser = c.createAnalyser();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.mctx = new AC();
+      if (this.mctx.state !== 'running') this.mctx.resume().catch(() => {});
+      const srcNode = this.mctx.createMediaStreamSource(this.stream);
+      this.analyser = this.mctx.createAnalyser();
       this.analyser.fftSize = 512;
       srcNode.connect(this.analyser);
       this.levelBuf = new Float32Array(this.analyser.fftSize);
@@ -154,13 +221,20 @@ export class MicRecorder {
     return m;
   }
 
+  release() {
+    this.stream && this.stream.getTracks().forEach((t) => t.stop());
+    if (this.mctx) { try { this.mctx.close(); } catch (e) { /* ignore */ } this.mctx = null; }
+    this.analyser = null;
+    freshContextAfterMic();
+  }
+
   stop() {
     return new Promise((res) => {
-      if (!this.rec) return res(null);
+      if (!this.rec) { this.release(); return res(null); }
       this.rec.onstop = () => {
         const type = this.rec.mimeType || (this.chunks[0] && this.chunks[0].type) || 'audio/mp4';
         const blob = new Blob(this.chunks, { type });
-        this.stream.getTracks().forEach((t) => t.stop());
+        this.release();
         res(blob);
       };
       this.rec.stop();
@@ -169,6 +243,6 @@ export class MicRecorder {
 
   cancel() {
     try { this.rec && this.rec.stop(); } catch (e) { /* ignore */ }
-    this.stream && this.stream.getTracks().forEach((t) => t.stop());
+    this.release();
   }
 }

@@ -6,7 +6,7 @@ import * as audio from './audio.js';
 import { analyzeBuffer } from './lipsync.js';
 import { readFileAsDataURL } from './storage.js';
 import { h, toast } from './ui.js';
-import { play, stop } from './player.js';
+import { play, stop, setFrame } from './player.js';
 
 function pickSpeaker() {
   const p = app.project;
@@ -147,7 +147,9 @@ async function finishVoice() {
   if (!blob || blob.size < 200) { toast('Nothing was recorded.'); return; }
   try {
     const data = await audio.blobToDataURL(blob);
-    await addAudioClip(data, blob.type, null, r.startFrame);
+    const clip = await addAudioClip(data, blob.type, null, r.startFrame);
+    // the playhead ran on while recording: put it back at the start of the voice so Play hears it
+    if (clip) setFrame(clip.start);
   } catch (e) {
     toast(e.message || 'Could not use that recording.');
   }

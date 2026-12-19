@@ -9,6 +9,7 @@
 // when nothing is animated):
 //   stroke { type:'stroke', pts:[x,y,p,...], color, w, pr (pressure), erase? }
 //   path   { type:'path', pts:[x,y,...], closed, smooth, fill, stroke, sw, erase?, cutId? }
+//          with bez:true, pts holds 6 numbers per point: [inX, inY, x, y, outX, outY] (cubic Bézier)
 //   image  { type:'image', asset, x, y, w, h, m? }
 import {
   ident, mul, apply, det, matAngle, transformPts, ptsBBox, bboxUnion, bboxIntersect,
