@@ -1,5 +1,5 @@
 // Offline support: network first (so updates arrive immediately), cache as fallback.
-const CACHE = 'nsom-v4';
+const CACHE = 'nsom-v5';
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -8,6 +8,8 @@ const CORE = [
   'js/model.js', 'js/mouth.js', 'js/panels.js', 'js/player.js', 'js/project.js', 'js/render.js',
   'js/samples.js', 'js/scene.js', 'js/storage.js', 'js/timeline.js', 'js/toolbar.js', 'js/ui.js',
   'js/voice.js', 'js/present.js', 'js/tools/index.js', 'js/tools/draw.js', 'js/tools/rig.js', 'js/tools/puppet.js', 'js/tools/curve.js', 'js/tools/eyestool.js', 'js/eyes.js',
+  'js/brows.js',
+  'js/tools/browstool.js',
 ];
 
 self.addEventListener('install', (e) => {

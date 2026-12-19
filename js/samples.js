@@ -3,6 +3,7 @@ import { createLayer, createPart, createProject, autoOrigin } from './model.js';
 import { ellipsePts, roundRectPts } from './geom.js';
 import { createMouth } from './mouth.js';
 import { createEyes, eyeFromPoly, setGazeKey } from './eyes.js';
+import { createBrows, makeBrow, setBrowKey } from './brows.js';
 import { setKey } from './anim.js';
 
 const OUT = '#1a1a1a';
@@ -80,6 +81,16 @@ export function buildKid(project, {
     }));
   }
   head.eyes = eyes;
+  // eyebrows: still unless animated (raise, lower, furrow)
+  const brows = createBrows();
+  brows.color = hairColor;
+  brows.weight = 0.17;
+  for (const side of [-1, 1]) {
+    const b = makeBrow(s(24 * side), y(308), 40, 0);
+    b.arch = 0.14;
+    brows.list.push(b);
+  }
+  head.brows = brows;
   L.parts.push(legL, legR, body, armL, armR, head);
   autoOrigin(L);
   return L;
@@ -180,5 +191,9 @@ export function buildDemoProject() {
   const look = (eyes, keys) => keys.forEach(([f, x, y, w]) => setGazeKey(eyes, f, { x, y, w }, 's'));
   look(head.eyes, [[0, 0, 0, 0], [20, 200, 560, 1], [58, 760, 560, 1], [172, 760, 560, 1], [210, 1500, 560, 1], [236, 1500, 560, 0]]);
   look(head2.eyes, [[0, 0, 0, 0], [30, 300, 560, 1], [60, 760, 560, 1], [176, 760, 560, 1], [212, 1500, 560, 1], [238, 1500, 560, 0]]);
+  // surprised when the car arrives; Kid frowns as it leaves, Kid 2 looks worried
+  const brow = (b, keys) => keys.forEach(([f, lift, furrow]) => setBrowKey(b, f, { lift, furrow }, 's'));
+  brow(head.brows, [[0, 0, 0], [52, 0, 0], [62, 0.85, -0.15], [118, 0.7, -0.1], [134, 0.15, 0], [172, 0.15, 0], [184, -0.35, 0.8], [226, -0.35, 0.8], [239, 0, 0]]);
+  brow(head2.brows, [[0, 0, 0], [56, 0, 0], [66, 0.6, 0], [150, 0.6, 0], [176, 0.3, -0.7], [230, 0.3, -0.7], [239, 0, 0]]);
   return p;
 }

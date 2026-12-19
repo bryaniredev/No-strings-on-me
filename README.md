@@ -1,6 +1,6 @@
 # No Strings On Me
 
-A cut-out cartoon studio for the iPad and Apple Pencil. Draw or import characters, cut them into moving parts, then perform them like puppets. Add a voice and the mouths lip-sync automatically. Eyes blink by themselves and look where you point.
+A cut-out cartoon studio for the iPad and Apple Pencil. Draw or import characters, cut them into moving parts, then perform them like puppets. Add a voice and the mouths lip-sync automatically. Eyes blink by themselves and look where you point; eyebrows raise, lower and furrow when you move them.
 
 It runs entirely in the browser (no server, no account). Projects are saved on the device automatically.
 
@@ -26,6 +26,7 @@ The app has three modes, selected at the top:
 - **Joint tool**: drag the dot a part rotates around.
 - **Mouth tool**: tap a face to place a talking mouth, then drag to move or resize it. Choose a style and colours.
 - **Eyes tool**: tap each eye white. The app finds its outline, pupil and eyelid colour. Where it can't find an eye white (bare skin, a photo), it puts a ready-made eye that you can drag to move or resize from its edge. Eyes then **blink by themselves** at random times, at least 5 seconds apart, and each character gets its own timing. Set the blink gap, pupil size and colours, or turn blinking off, under Eyes in Properties.
+- **Eyebrows tool**: tap each eyebrow you drew and it becomes movable. Or tap the face where a brow should go for a ready-made one, or use **Add above the eyes**. Drag a brow to move it, and drag an end of a ready-made one to tilt or resize it. Eyebrows never move by themselves.
 - "Attached to" in the Properties panel sets which part each part hangs from (forearm → upper arm → body).
 
 **Animate**
@@ -33,7 +34,8 @@ The app has three modes, selected at the top:
 - Modes: Auto (limbs rotate at their joints, the body moves the whole character), Rotate, Move, Squash and Reach (IK: drag a hand and the whole arm follows).
 - Press **Rec**. After the countdown, perform the motion live. Record again to layer more motion on other parts: earlier passes are kept. Record at ½× or ¼× speed for precise moves.
 - **Where the eyes look**: the orange ◎ between a character's eyes is the gaze focal point. Drag it and both pupils follow together, always staying inside the eyes. Drop it back on the eyes (or tap **Look ahead**) to look straight ahead, which is the default. In **Look** mode, tapping or dragging anywhere sets where the selected character looks. Both work while recording too.
-- Keys appear on the timeline. Drag them to retime, tap to select, or type exact values in Properties. Look keys have their own "◎ look" row (hollow circle = straight ahead). Onion skin shows the neighbouring frames.
+- **Eyebrows**: the purple pad above a character's head moves both brows together. Drag up or down to raise or lower them, right to furrow (angry), left for worried. It sits well above the eyes' ◎, so the two controls never crowd each other. In **Brows** mode, dragging anywhere does the same; **Relax brows** returns them to neutral. Raise and Furrow sliders in Properties give exact values.
+- Keys appear on the timeline. Drag them to retime, tap to select, or type exact values in Properties. Look keys and eyebrow keys have their own "◎ look" and "⌒ brows" rows (hollow = straight ahead / neutral). Onion skin shows the neighbouring frames.
 
 **Voices and lip-sync**
 - Tap the **mic** to record a voice while the scene plays, or **♪** to import audio. Each clip is analysed and the character that talks gets mouth shapes matched to the sound. Change "Who talks" on the clip.

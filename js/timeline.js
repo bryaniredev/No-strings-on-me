@@ -30,6 +30,9 @@ const tl = {
 const fx = (f) => HEADER_W + (f - tl.scrollX) * tl.ppf;
 const xf = (x) => (x - HEADER_W) / tl.ppf + tl.scrollX;
 
+// rows of a part's face tracks (where the eyes look, the eyebrows)
+const subRow = (r) => r.type === 'gaze' || r.type === 'brows';
+
 function buildRows() {
   const p = app.project;
   const rows = [{ type: 'audio', h: AUDIO_H }];
@@ -37,10 +40,13 @@ function buildRows() {
     const open = (tl.expanded.has(layer.id) || layer.id === app.activeLayerId) && !tl.collapsed.has(layer.id);
     rows.push({ type: 'layer', layer, h: ROW_H, open });
     if (open) {
-      const gaze = (part) => { if (part.eyes && part.eyes.keys.length) rows.push({ type: 'gaze', layer, part, h: ROW_H - 4 }); };
+      const face = (part) => {
+        if (part.eyes && part.eyes.keys.length) rows.push({ type: 'gaze', layer, part, h: ROW_H - 4 });
+        if (part.brows && part.brows.keys.length) rows.push({ type: 'brows', layer, part, h: ROW_H - 4 });
+      };
       for (const part of [...layer.parts].reverse()) {
         if (layer.parts.length > 1) rows.push({ type: 'part', layer, part, h: ROW_H - 2 });
-        gaze(part);
+        face(part);
       }
     }
   }
@@ -90,7 +96,7 @@ function draw() {
     const y = rowY(r);
     if (y > H || y + r.h < RULER_H) continue;
     const active = (r.type === 'layer' && r.layer.id === app.activeLayerId && (!app.activePartId || r.layer.parts.length <= 1)) ||
-      ((r.type === 'part' || r.type === 'gaze') && r.part.id === app.activePartId);
+      ((r.type === 'part' || subRow(r)) && r.part.id === app.activePartId);
     ctx.fillStyle = active ? 'rgba(255,138,61,0.10)' : r.type === 'layer' ? '#22242d' : '#1f2129';
     ctx.fillRect(0, y, W, r.h);
     ctx.fillStyle = '#2c3040';
@@ -147,13 +153,13 @@ function draw() {
   for (const r of tl.rows) {
     const y = rowY(r);
     if (y > H || y + r.h < RULER_H) continue;
-    const active = (r.type === 'layer' && r.layer.id === app.activeLayerId) || ((r.type === 'part' || r.type === 'gaze') && r.part.id === app.activePartId);
+    const active = (r.type === 'layer' && r.layer.id === app.activeLayerId) || ((r.type === 'part' || subRow(r)) && r.part.id === app.activePartId);
     ctx.fillStyle = active ? '#3a2b22' : r.type === 'layer' || r.type === 'audio' ? '#262934' : '#1f2129';
     ctx.fillRect(0, y, HEADER_W, r.h);
     ctx.fillStyle = '#2c3040';
     ctx.fillRect(0, y + r.h - 1, HEADER_W, 1);
     ctx.fillStyle = active ? '#ffb27e' : '#dfe2ec';
-    ctx.font = `${r.type === 'part' || r.type === 'gaze' ? 12 : 13}px -apple-system, system-ui, sans-serif`;
+    ctx.font = `${r.type === 'part' || subRow(r) ? 12 : 13}px -apple-system, system-ui, sans-serif`;
     let label = '', x = 10;
     if (r.type === 'audio') { label = '🎙 Voices & sound'; }
     else if (r.type === 'layer') {
@@ -166,6 +172,7 @@ function draw() {
       label = r.layer.name;
       if (!r.layer.visible) ctx.globalAlpha = 0.45;
     } else if (r.type === 'gaze') { x = r.layer.parts.length > 1 ? 46 : 34; label = `◎ ${r.part.name} look`; ctx.fillStyle = '#ffb27e'; }
+    else if (r.type === 'brows') { x = r.layer.parts.length > 1 ? 46 : 34; label = `⌒ ${r.part.name} brows`; ctx.fillStyle = '#c9b0ff'; }
     else { x = 34; label = r.part.name; }
     ctx.fillText(ellipsize(ctx, label, HEADER_W - x - 6), x, y + r.h / 2);
     ctx.globalAlpha = 1;
@@ -199,13 +206,14 @@ function drawKeysRow(r, y) {
   const { ctx } = tl;
   const cy = y + r.h / 2;
   const obj = objForRow(r);
-  const tint = r.type === 'layer' ? '#4cc3ff' : r.type === 'gaze' ? '#ffb27e' : '#e8eaf2';
+  const tint = r.type === 'layer' ? '#4cc3ff' : r.type === 'gaze' ? '#ffb27e' : r.type === 'brows' ? '#c9b0ff' : '#e8eaf2';
   // summary of part keys on a collapsed layer row
   if (r.type === 'layer' && (!r.open || r.layer.parts.length <= 1)) {
     const seen = new Set();
     for (const part of r.layer.parts) {
       for (const k of part.keys) seen.add(k.f);
       if (part.eyes) for (const k of part.eyes.keys) seen.add(k.f);
+      if (part.brows) for (const k of part.brows.keys) seen.add(k.f);
     }
     ctx.fillStyle = '#6d7390';
     for (const f of seen) {
@@ -217,7 +225,8 @@ function drawKeysRow(r, y) {
   // spans between keys
   const keys = obj.keys;
   if (keys.length > 1) {
-    ctx.fillStyle = r.type === 'layer' ? 'rgba(76,195,255,0.18)' : r.type === 'gaze' ? 'rgba(255,178,126,0.12)' : 'rgba(255,255,255,0.08)';
+    ctx.fillStyle = r.type === 'layer' ? 'rgba(76,195,255,0.18)' : r.type === 'gaze' ? 'rgba(255,178,126,0.12)'
+      : r.type === 'brows' ? 'rgba(177,140,255,0.14)' : 'rgba(255,255,255,0.08)';
     ctx.fillRect(fx(keys[0].f), cy - 3, (keys[keys.length - 1].f - keys[0].f) * tl.ppf, 6);
   }
   const dense = tl.ppf < 3;
@@ -232,6 +241,17 @@ function drawKeysRow(r, y) {
       ctx.beginPath();
       ctx.arc(x, cy, sel ? 6.5 : 5, 0, Math.PI * 2);
       ctx.fillStyle = sel ? '#ff8a3d' : k.w > 0 ? tint : '#1f2129';
+      ctx.fill();
+      ctx.strokeStyle = sel ? '#111' : tint;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else if (r.type === 'brows') {
+      // rounded square; hollow = neutral brows
+      const s = sel ? 6 : 4.5;
+      ctx.beginPath();
+      ctx.moveTo(x - s + 2, cy - s); ctx.arcTo(x + s, cy - s, x + s, cy + s, 2); ctx.arcTo(x + s, cy + s, x - s, cy + s, 2);
+      ctx.arcTo(x - s, cy + s, x - s, cy - s, 2); ctx.arcTo(x - s, cy - s, x + s, cy - s, 2); ctx.closePath();
+      ctx.fillStyle = sel ? '#ff8a3d' : (k.lift || k.furrow) ? tint : '#1f2129';
       ctx.fill();
       ctx.strokeStyle = sel ? '#111' : tint;
       ctx.lineWidth = 1.5;
@@ -306,7 +326,7 @@ export function redrawTimeline() {
 
 // ---------------- interaction ----------------
 function objForRow(r) {
-  return r.type === 'layer' ? r.layer : r.type === 'part' ? r.part : r.type === 'gaze' ? r.part.eyes : null;
+  return r.type === 'layer' ? r.layer : r.type === 'part' ? r.part : r.type === 'gaze' ? r.part.eyes : r.type === 'brows' ? r.part.brows : null;
 }
 
 function hitKey(r, x) {
@@ -374,7 +394,7 @@ function onDown(e) {
         return;
       }
       selectLayer(r.layer.id);
-    } else if (r.type === 'part' || r.type === 'gaze') selectPart(r.layer.id, r.part.id);
+    } else if (r.type === 'part' || subRow(r)) selectPart(r.layer.id, r.part.id);
     return;
   }
   if (r && r.type === 'audio') {
@@ -388,7 +408,7 @@ function onDown(e) {
     }
     if (app.selectedClipId) { app.selectedClipId = null; emit('audio'); }
   }
-  if (r && (r.type === 'layer' || r.type === 'part' || r.type === 'gaze')) {
+  if (r && (r.type === 'layer' || r.type === 'part' || subRow(r))) {
     const k = hitKey(r, x);
     const obj = objForRow(r);
     if (k) {
@@ -397,7 +417,7 @@ function onDown(e) {
         app.selKeys.clear();
         app.selKeys.add(id);
       }
-      if (r.type === 'part' || r.type === 'gaze') selectPart(r.layer.id, r.part.id);
+      if (r.type === 'part' || subRow(r)) selectPart(r.layer.id, r.part.id);
       else selectLayer(r.layer.id);
       // snapshot every selected key's object for live dragging
       const groups = new Map();
@@ -426,6 +446,8 @@ function findObj(id) {
     if (part) return part;
     const eyed = l.parts.find((q) => q.eyes && q.eyes.id === id);
     if (eyed) return eyed.eyes;
+    const browed = l.parts.find((q) => q.brows && q.brows.id === id);
+    if (browed) return browed.brows;
   }
   return null;
 }

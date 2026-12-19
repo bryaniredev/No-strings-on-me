@@ -4,6 +4,7 @@ import { partBBox } from './model.js';
 import { computeWorlds } from './scene.js';
 import { drawMouth, mouthStateAt } from './mouth.js';
 import { drawEyes } from './eyes.js';
+import { drawBrows } from './brows.js';
 import { mul, inv, apply, matScale, clamp } from './geom.js';
 
 // ---------------- images ----------------
@@ -350,6 +351,10 @@ function drawLayer(ctx, project, layer, worlds, frame, o) {
     if (part.eyes && part.eyes.list.length) {
       ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
       drawEyes(ctx, part.eyes, w, { rest: o.rest, overrides: o.overrides, frame, time: frame / project.fps });
+    }
+    if (part.brows && part.brows.list.length) {
+      ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      drawBrows(ctx, part.brows, part, { rest: o.rest, overrides: o.overrides, frame, project, drawItem });
     }
     if (part.mouth && !o.skipMouth) {
       if (!mouthState) {

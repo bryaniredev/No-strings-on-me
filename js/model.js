@@ -4,7 +4,8 @@
 // Layer   { id, name, visible, locked, opacity, origin{x,y}, base pose, keys[], parts[] }
 //           parts are in draw order (index 0 = furthest back)
 // Part    { id, name, parentId, pivot{x,y}, items[], clips[], visible, base pose, keys[],
-//           spin{mode,speed,radius}|null, mouth{...}|null, eyes{...}|null (see eyes.js), v (content version) }
+//           spin{mode,speed,radius}|null, mouth{...}|null, eyes{...}|null (see eyes.js), brows{...}|null (see brows.js),
+//           v (content version) }
 // Items live in "rest space" (the layer's un-posed coordinates, the same as stage coordinates
 // when nothing is animated):
 //   stroke { type:'stroke', pts:[x,y,p,...], color, w, pr (pressure), erase? }
@@ -16,6 +17,7 @@ import {
   transformBBox, applyVec,
 } from './geom.js';
 import { transformEyes, normalizeEyes } from './eyes.js';
+import { transformBrows, normalizeBrows } from './brows.js';
 
 const SESSION = Math.random().toString(36).slice(2, 7);
 let vCounter = 0;
@@ -74,6 +76,7 @@ export function createPart(name, parentId = null) {
     spin: null,
     mouth: null,
     eyes: null,
+    brows: null,
     v: nextV(),
   };
 }
@@ -187,6 +190,7 @@ export function transformPartGeometry(part, m, { keys = false } = {}) {
   part.pivot = { x: px, y: py };
   if (part.mouth) transformMouth(part.mouth, m);
   if (part.eyes) transformEyes(part.eyes, m);
+  if (part.brows) transformBrows(part.brows, m, transformItem);
   if (keys) {
     const mirror = det(m) < 0;
     const fix = (k) => {
@@ -222,6 +226,7 @@ export function cloneLayer(layer) {
       p.eyes.id = uid('E');
       p.eyes.seed = Math.floor(Math.random() * 1e9);
     }
+    if (p.brows) p.brows.id = uid('B'); // and its own brow track
     p.v = nextV();
   }
   return L;
@@ -254,6 +259,7 @@ export function normalizeProject(p) {
       P.pivot = P.pivot || { x: 0, y: 0 };
       if (P.visible === undefined) P.visible = true;
       if (P.eyes) normalizeEyes(P.eyes);
+      if (P.brows) normalizeBrows(P.brows);
       P.v = nextV();
     }
   }

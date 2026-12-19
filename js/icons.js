@@ -31,6 +31,7 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   eyes: '<ellipse cx="7.5" cy="12" rx="4.5" ry="6"/><ellipse cx="16.5" cy="12" rx="4.5" ry="6"/><circle cx="8.6" cy="13" r="1.9" fill="currentColor"/><circle cx="17.6" cy="13" r="1.9" fill="currentColor"/>',
+  brows: '<path d="M3 10.5c2-2.6 5-3.2 8-1.6"/><path d="M21 10.5c-2-2.6-5-3.2-8-1.6"/><ellipse cx="7.5" cy="16" rx="2.6" ry="2.8"/><ellipse cx="16.5" cy="16" rx="2.6" ry="2.8"/>',
   look: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/>',
   pen: '<path d="M4 19C6 7 18 7 20 19"/><path d="M4 19L7.5 7M20 19L16.5 7"/><circle cx="7.5" cy="7" r="1.6"/><circle cx="16.5" cy="7" r="1.6"/><rect x="2.4" y="17.4" width="3.2" height="3.2"/><rect x="18.4" y="17.4" width="3.2" height="3.2"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/><path d="M10 11v6M14 11v6"/>',

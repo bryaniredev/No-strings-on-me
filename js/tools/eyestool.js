@@ -120,9 +120,22 @@ export function detectEye(project, part, rx, ry, searchRest = 8) {
       const e = hist.get(key);
       if (e) e.n++; else hist.set(key, { n: 1, i });
     }
-    let top = null;
-    for (const e of hist.values()) if (!top || e.n > top.n) top = e;
-    const ti = top ? top.i : start;
+    let top = null, topKey = 0;
+    for (const [key, e] of hist) if (!top || e.n > top.n) { top = e; topKey = key; }
+    // the most common exact colour inside that group
+    let ti = top ? top.i : start;
+    if (top) {
+      const exact = new Map();
+      let bestN = 0;
+      for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+        const i = y * W + x;
+        if (!mask[i] || (((d[i * 4] >> 3) << 10) | ((d[i * 4 + 1] >> 3) << 5) | (d[i * 4 + 2] >> 3)) !== topKey) continue;
+        const c = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2];
+        const n = (exact.get(c) || 0) + 1;
+        exact.set(c, n);
+        if (n > bestN) { bestN = n; ti = i; }
+      }
+    }
     return { mask, count, minX, maxX, minY, maxY, white: hex(d[ti * 4], d[ti * 4 + 1], d[ti * 4 + 2]) };
   };
   // collect the white blobs within reach; the biggest is the eye white

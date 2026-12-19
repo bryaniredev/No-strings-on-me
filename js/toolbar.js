@@ -3,13 +3,14 @@ import { app, emit, on, activeLayer, activePart, changed } from './app.js';
 import { TOOLS, getTool } from './tools/index.js';
 import { icon } from './icons.js';
 import {
-  h, colorControl, paletteControl, sliderControl, toggleControl, segControl, iconBtn,
+  h, colorControl, paletteControl, sliderControl, toggleControl, segControl, iconBtn, toast,
 } from './ui.js';
 import { flipContent, centerContent } from './tools/draw.js';
 import { centerPivot, makeWheel } from './tools/rig.js';
 import { curve } from './tools/curve.js';
 import { eyesTool } from './tools/eyestool.js';
-import { lookAhead } from './panels.js';
+import { browsTool } from './tools/browstool.js';
+import { lookAhead, browsNeutral } from './panels.js';
 import { requestRender } from './editor.js';
 import { importImagePicker, removeBackgroundDialog } from './imageio.js';
 import { MOUTH_STYLES } from './mouth.js';
@@ -164,10 +165,25 @@ function buildOptions() {
       }
       add(h('span', { class: 'ob-tip' }, 'Tap the white of each eye: it will blink and can look around. No eye whites? Tap where an eye should go.'));
     }
+    if (id === 'brows') {
+      const part = activePart();
+      const sel = browsTool.selected();
+      const bp = sel ? sel.part : part;
+      if (part && part.eyes && part.eyes.list.length) {
+        add(h('button', { class: 'btn small primary', onclick: () => browsTool.addAboveEyes(part) }, 'Add above the eyes'));
+      }
+      if (sel) add(h('button', { class: 'btn small danger', onclick: () => browsTool.removeSelected() }, 'Remove this eyebrow'));
+      if (bp && bp.brows && bp.brows.list.some((b) => b.kind === 'made')) {
+        add(sliderControl('Thickness', bp.brows.weight, 0.06, 0.4, 0.01, (v) => { bp.brows.weight = v; changed('brows'); requestRender(); }, (v) => `${Math.round(v * 100)}%`),
+          colorControl('Colour', bp.brows.color, (v) => { bp.brows.color = v; changed('brows'); requestRender(); }));
+      }
+      add(sep(), h('span', { class: 'ob-tip' }, 'Tap each eyebrow you drew to make it movable, or tap the face where one should go. Drag to move; drag an end to tilt.'));
+    }
     add(sep(), toggleControl('Dim other layers', s.dimOthers, (v) => { set('dimOthers')(v); requestRender(); }));
   } else if (app.mode === 'animate') {
     const L = activeLayer();
     const eyed = L && L.parts.find((q) => q.eyes && q.eyes.list.length);
+    const browed = L && L.parts.find((q) => q.brows && q.brows.list.length);
     add(segControl([
       { value: 'auto', label: 'Auto', icon: 'auto', title: 'Limbs rotate at their joints, the body moves the whole character' },
       { value: 'rotate', label: 'Rotate', icon: 'rotate' },
@@ -175,8 +191,14 @@ function buildOptions() {
       { value: 'scale', label: 'Squash', icon: 'scale' },
       { value: 'ik', label: 'Reach (IK)', icon: 'ik', title: 'Drag a hand or foot and the whole limb follows' },
       { value: 'look', label: 'Look', icon: 'look', title: 'Drag anywhere: the eyes look at that spot' },
-    ], s.puppetMode, (v) => { set('puppetMode')(v); requestRender(); }),
+      { value: 'brows', label: 'Brows', icon: 'brows', title: 'Drag anywhere: up/down raises or lowers the eyebrows, right furrows, left looks worried' },
+    ], s.puppetMode, (v) => {
+      set('puppetMode')(v);
+      requestRender();
+      if (v === 'brows') toast('Drag up or down to raise or lower the eyebrows, right to furrow, left to look worried.', 4000);
+    }),
     eyed ? h('button', { class: 'btn small', onclick: () => lookAhead(eyed) }, 'Look ahead') : null,
+    browed ? h('button', { class: 'btn small', onclick: () => browsNeutral(browed) }, 'Relax brows') : null,
     sep(),
     toggleControl('Joints', s.showJoints, (v) => { set('showJoints')(v); requestRender(); }),
     toggleControl('Onion skin', s.onion, (v) => { set('onion')(v); requestRender(); }, 'onion'),
@@ -219,6 +241,7 @@ export function initToolbar() {
   on('parts', buildOptions);
   on('curve', buildOptions);
   on('eyes', buildOptions);
+  on('brows', buildOptions);
   on('project', () => { buildToolbar(); buildOptions(); });
   on('pen', buildOptions);
   on('settings', (k) => {

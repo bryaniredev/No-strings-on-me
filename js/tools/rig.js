@@ -14,6 +14,7 @@ import {
 } from '../model.js';
 import { createMouth } from '../mouth.js';
 import { createEyes } from '../eyes.js';
+import { createBrows } from '../brows.js';
 import { h, toast } from '../ui.js';
 
 const touchTol = (p) => (p.type === 'touch' ? 14 : 6) / ed.view.zoom;
@@ -197,6 +198,18 @@ export function performCut(polyStage) {
       // some eyes go with the new part: same look and same blink timing, so they stay in step
       np.eyes = { ...JSON.parse(JSON.stringify(src.eyes)), id: createEyes().id, list: src.eyes.list.filter(inCut) };
       src.eyes.list = staying;
+    }
+  }
+  if (src.brows && src.brows.list.some((b) => pointInPoly(b.cx, b.cy, lasso))) {
+    const inCut = (b) => pointInPoly(b.cx, b.cy, lasso);
+    const staying = src.brows.list.filter((b) => !inCut(b));
+    if (!staying.length) {
+      np.brows = src.brows;
+      src.brows = null;
+    } else {
+      // the brows that go keep the same expression track, so both still move together
+      np.brows = { ...JSON.parse(JSON.stringify(src.brows)), id: createBrows().id, list: src.brows.list.filter(inCut) };
+      src.brows.list = staying;
     }
   }
   if (src.mouth && pointInPoly(src.mouth.x, src.mouth.y, lasso)) {

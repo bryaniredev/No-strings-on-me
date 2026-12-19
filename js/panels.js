@@ -23,6 +23,8 @@ import { openLibrary, saveLayerToLibrary } from './library.js';
 import { reanalyzeClip, deleteClip } from './voice.js';
 import { setFrame } from './player.js';
 import { setGazeKey, gazeNow, eyesCenter, MIN_BLINK_GAP } from './eyes.js';
+import { browsNow, setBrowKey, NEUTRAL } from './brows.js';
+import { browsTool, removeBrows } from './tools/browstool.js';
 
 const layersEl = () => document.getElementById('layers-panel');
 const partsEl = () => document.getElementById('parts-panel');
@@ -212,6 +214,7 @@ function renderParts() {
         h('span', { class: 'name' }, depth ? '└ ' : '', q.name),
         q.mouth ? h('span', { class: 'badge', title: 'Talks (has a mouth)', html: icon('mouth', 16) }) : null,
         q.eyes && q.eyes.list.length ? h('span', { class: 'badge', title: 'Eyes blink and look', html: icon('eyes', 16) }) : null,
+        q.brows && q.brows.list.length ? h('span', { class: 'badge', title: 'Eyebrows', html: icon('brows', 16) }) : null,
         q.spin && q.spin.mode !== 'none' ? h('span', { class: 'badge', title: 'Spins', html: icon('wheel', 16) }) : null,
         q.keys.length ? h('span', { class: 'badge', title: 'Animated', html: icon('key', 16) }) : null);
       row.addEventListener('click', () => selectPart(layer.id, q.id));
@@ -388,6 +391,72 @@ function eyesProps(layer, part) {
   return g;
 }
 
+// Put the eyebrows back to neutral at the current frame (a brow key).
+export function browsNeutral(part) {
+  if (!part || !part.brows) return;
+  checkpoint();
+  setBrowKey(part.brows, app.frame, NEUTRAL);
+  changed('keys');
+  emit('keys');
+  requestRender();
+}
+
+const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`;
+export const liftLabel = (v) => (v > 0.02 ? `up ${pct(v)}` : v < -0.02 ? `down ${pct(v)}` : 'level');
+export const furrowLabel = (v) => (v > 0.02 ? `angry ${pct(v)}` : v < -0.02 ? `worried ${pct(v)}` : 'relaxed');
+
+function browsProps(layer, part) {
+  const g = h('div', { class: 'prop-group' }, h('h4', null, icon('brows', 16), 'Eyebrows'));
+  const goTool = () => { app.mode = 'rig'; app.tools.rig = 'brows'; emit('mode'); };
+  const brows = part.brows;
+  const hasEyes = !!(part.eyes && part.eyes.list.length);
+  if (!brows || !brows.list.length) {
+    g.append(h('p', { class: 'help-text' }, 'Eyebrows that move together, only when you move them: raise, lower or furrow. Tap the eyebrows you drew with the Eyebrows tool, or add ready-made ones.'));
+    g.append(h('div', { class: 'prop-row' },
+      hasEyes ? h('button', { class: 'btn small primary', onclick: () => browsTool.addAboveEyes(part) }, 'Add above the eyes') : null,
+      h('button', {
+        class: `btn small ${hasEyes ? '' : 'primary'}`,
+        onclick: () => { goTool(); toast('Tap each eyebrow you drew, or tap where an eyebrow should go.', 4200); },
+      }, hasEyes ? 'Use drawn eyebrows' : 'Add eyebrows')));
+    return g;
+  }
+  const redraw = () => { changed('brows'); requestRender(); };
+  g.append(h('div', { class: 'prop-row' },
+    app.mode === 'rig' && app.tools.rig === 'brows' ? null : h('button', { class: 'btn small', onclick: goTool }, 'Adjust eyebrows'),
+    h('button', {
+      class: 'btn small danger',
+      onclick: () => { checkpoint(); removeBrows(part); changed('brows'); emit('parts'); emit('brows'); requestRender(); },
+    }, 'Remove')));
+  if (brows.list.some((b) => b.kind === 'made')) {
+    g.append(sliderControl('Thickness', brows.weight, 0.06, 0.4, 0.01, (v) => { brows.weight = v; redraw(); }, (v) => `${Math.round(v * 100)}%`));
+    g.append(h('div', { class: 'prop-row' }, colorControl('Colour', brows.color, (v) => { brows.color = v; redraw(); })));
+  }
+  const n = brows.keys.length;
+  if (app.mode === 'animate') {
+    // exact values for the current frame (each change is a brow key)
+    const v = browsNow(brows, currentFrame(), app.overrides);
+    let armed = false;
+    const setV = (patch) => {
+      if (!armed) { checkpoint(); armed = true; }
+      setBrowKey(brows, app.frame, { ...browsNow(brows, currentFrame(), null), ...patch });
+      changed('keys');
+      requestRender();
+    };
+    const finish = () => { armed = false; emit('keys'); };
+    const raise = sliderControl('Raise', v.lift, -1, 1, 0.05, (x) => setV({ lift: x }), liftLabel);
+    const furrow = sliderControl('Furrow', v.furrow, -1, 1, 0.05, (x) => setV({ furrow: x }), furrowLabel);
+    for (const c of [raise, furrow]) c.querySelector('input').addEventListener('change', finish);
+    g.append(raise, furrow);
+    g.append(h('div', { class: 'prop-row' },
+      h('button', { class: 'btn small', onclick: () => browsNeutral(part) }, 'Neutral here'),
+      n ? h('button', { class: 'btn small danger', onclick: () => { checkpoint(); brows.keys = []; changed('keys'); emit('keys'); requestRender(); } }, 'Clear brow keys') : null));
+  }
+  g.append(h('p', { class: 'help-text' }, n
+    ? `Eyebrows are animated (${n} key${n > 1 ? 's' : ''}). In Animate mode drag the brows control above the head: up and down to raise or lower, right to furrow, left for worried.`
+    : 'The eyebrows stay still until you move them. In Animate mode drag the brows control above the head, or pick Brows mode and drag anywhere.'));
+  return g;
+}
+
 function poseProps(layer, part) {
   const obj = part || layer;
   const f = currentFrame();
@@ -490,6 +559,7 @@ function renderProps() {
       body.append(partProps(layer, part));
       if (app.mode !== 'animate' || part.mouth) body.append(mouthProps(layer, part));
       if (app.mode !== 'animate' || part.eyes) body.append(eyesProps(layer, part));
+      if (app.mode !== 'animate' || part.brows) body.append(browsProps(layer, part));
       if (app.mode === 'rig' || (part.spin && part.spin.mode !== 'none')) body.append(spinProps(part));
     }
     body.append(layerProps(layer));
@@ -514,6 +584,7 @@ export function initPanels() {
   on('mode', () => { renderParts(); queueProps(); });
   on('keys', () => { renderParts(); queueProps(); });
   on('eyes', queueProps);
+  on('brows', () => { renderParts(); queueProps(); });
   on('audio', queueProps);
   on('frame', () => { if (!app.playing && app.mode === 'animate') queueProps(); });
   on('play', () => { if (!app.playing) queueProps(); });

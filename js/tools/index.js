@@ -3,10 +3,11 @@ import * as rig from './rig.js';
 import { puppet } from './puppet.js';
 import { curve } from './curve.js';
 import { eyesTool } from './eyestool.js';
+import { browsTool } from './browstool.js';
 
 export const TOOLS = {
   draw: [draw.brush, draw.shape, curve, draw.eraser, draw.line, draw.rect, draw.ellipse, draw.picker, draw.transform],
-  rig: [rig.select, rig.cut, rig.pivot, rig.mouth, eyesTool],
+  rig: [rig.select, rig.cut, rig.pivot, rig.mouth, eyesTool, browsTool],
   animate: [puppet],
 };
 
