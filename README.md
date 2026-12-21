@@ -1,6 +1,6 @@
 # No Strings On Me
 
-A cut-out cartoon studio for the iPad and Apple Pencil. Draw or import characters, cut them into moving parts, then perform them like puppets. Add a voice and the mouths lip-sync automatically. Eyes blink by themselves and look where you point; eyebrows raise, lower and furrow when you move them.
+A cut-out cartoon studio for the iPad and Apple Pencil. Draw or import characters, cut them into moving parts, then perform them like puppets. Add a voice and the mouths lip-sync automatically, whether a character faces you or is seen from the side. Eyes blink by themselves and look where you point; eyebrows raise, lower and furrow when you move them.
 
 It runs entirely in the browser (no server, no account). Projects are saved on the device automatically.
 
@@ -25,6 +25,7 @@ The app has three modes, selected at the top:
 - **Circle (wheels)**: draw a circle around a wheel. It becomes a part that rolls when the car moves (or spins all the time).
 - **Joint tool**: drag the dot a part rotates around.
 - **Mouth tool**: tap a face to place a talking mouth, then drag to move or resize it. Choose a style and colours.
+- **Side-view faces**: for a character drawn in profile, tap near the front edge of the face (by the chin). The app sees the face looks to one side and puts a side-view mouth on the edge, opening like a jaw. **Front / ◀ Side / Side ▶** in the bar above (or **Faces** in the Properties panel) switches it. A side mouth dropped near the edge snaps onto it. Flipping the drawing or tapping **Turn around** mirrors it too.
 - **Eyes tool**: tap each eye white. The app finds its outline, pupil and eyelid colour. Where it can't find an eye white (bare skin, a photo), it puts a ready-made eye that you can drag to move or resize from its edge. Eyes then **blink by themselves** at random times, at least 5 seconds apart, and each character gets its own timing. Set the blink gap, pupil size and colours, or turn blinking off, under Eyes in Properties.
 - **Eyebrows tool**: tap each eyebrow you drew and it becomes movable. Or tap the face where a brow should go for a ready-made one, or use **Add above the eyes**. Drag a brow to move it, and drag an end of a ready-made one to tilt or resize it. Eyebrows never move by themselves.
 - "Attached to" in the Properties panel sets which part each part hangs from (forearm → upper arm → body).
@@ -46,7 +47,7 @@ The app has three modes, selected at the top:
 **Export**
 - Menu → Export video (MP4 where supported, with sound), a single frame as PNG, or every frame as PNGs in a .zip.
 - Menu → Save project file for a backup you can open on another device.
-- Menu → Library: built-in characters, a car and a background, plus anything you save from the Layers panel.
+- Menu → Library: built-in characters (including a kid drawn side-on who talks in profile), a car and a background, plus anything you save from the Layers panel.
 
 ## Development
 

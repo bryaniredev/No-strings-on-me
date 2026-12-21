@@ -7,6 +7,7 @@ import { createLayer, createPart, partBBox, touchPart, autoPivot, autoOrigin, fi
 import { checkpoint } from './history.js';
 import { toast } from './ui.js';
 import { getTool } from './tools/index.js';
+import { mouthBox } from './mouth.js';
 
 export const ed = {
   canvas: null,
@@ -246,9 +247,13 @@ export function mouthCorners(part, world) {
   const m = part.mouth;
   const r = ((m.rot || 0) * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
   const pt = (lx, ly) => scr(world, m.x + lx * c - ly * s, m.y + lx * s + ly * c);
+  const [x0, y0, x1, y1] = mouthBox(m);
+  const f = m.facing < 0 ? -1 : 1;
   return {
     center: scr(world, m.x, m.y),
-    corners: [pt(-m.w / 2, -m.h / 2), pt(m.w / 2, -m.h / 2), pt(m.w / 2, m.h / 2), pt(-m.w / 2, m.h / 2)],
+    corners: [pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)],
+    // side view: from inside the face to just past the lips
+    arrow: m.view === 'side' ? [pt(-f * m.w * 0.5, m.h * 0.2), pt(f * m.w * 0.55, m.h * 0.2)] : null,
   };
 }
 
@@ -295,7 +300,7 @@ function drawOverlays(ctx) {
 }
 
 function drawMouthGizmo(ctx, part, world) {
-  const { corners } = mouthCorners(part, world);
+  const { corners, arrow } = mouthCorners(part, world);
   const d = ed.dpr;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -307,6 +312,18 @@ function drawMouthGizmo(ctx, part, world) {
   ctx.closePath();
   ctx.stroke();
   ctx.setLineDash([]);
+  if (arrow) {
+    // which way the face looks
+    const [[ax, ay], [bx, by]] = arrow;
+    const a = Math.atan2(by - ay, bx - ax), hl = 9 * d;
+    ctx.strokeStyle = '#ff8a3d';
+    ctx.lineWidth = 2 * d;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+    ctx.moveTo(bx - hl * Math.cos(a - 0.5), by - hl * Math.sin(a - 0.5)); ctx.lineTo(bx, by);
+    ctx.lineTo(bx - hl * Math.cos(a + 0.5), by - hl * Math.sin(a + 0.5));
+    ctx.stroke();
+  }
   if (app.tools.rig === 'mouth') {
     for (const [x, y] of corners) {
       ctx.beginPath();

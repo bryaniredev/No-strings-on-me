@@ -253,6 +253,20 @@ export function partAlphaSampler(project, part) {
   };
 }
 
+// Returns a fast sampler (rx, ry) -> [r, g, b, a] of a part's own pixels.
+export function partPixelSampler(project, part) {
+  const c = getPartCache(project, part, 1, true);
+  if (!c) return () => [0, 0, 0, 0];
+  const cw = c.canvas.width, ch = c.canvas.height;
+  const d = c.ctx.getImageData(0, 0, cw, ch).data;
+  return (rx, ry) => {
+    const px = Math.floor((rx - c.x) * c.s), py = Math.floor((ry - c.y) * c.s);
+    if (px < 0 || py < 0 || px >= cw || py >= ch) return [0, 0, 0, 0];
+    const i = (py * cw + px) * 4;
+    return [d[i], d[i + 1], d[i + 2], d[i + 3]];
+  };
+}
+
 export function partColorAt(project, part, rx, ry) {
   const c = getPartCache(project, part, 1, true);
   if (!c) return null;
@@ -361,7 +375,7 @@ function drawLayer(ctx, project, layer, worlds, frame, o) {
         mouthState = o.mouthPreview ? { code: o.mouthPreview, level: 1 } : o.rest ? { code: 'X', level: 0 } : mouthStateAt(project, layer.id, frame);
       }
       ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-      drawMouth(ctx, part.mouth, mouthState.code, mouthState.level);
+      drawMouth(ctx, part.mouth, mouthState.code, mouthState.level, { partCache: c });
     }
   }
 }
@@ -421,6 +435,7 @@ export function renderFrameTo(canvas, project, frame, opts = {}) {
     rest: opts.rest,
     onlyLayerIds: opts.onlyLayerIds,
     overrides: opts.overrides,
+    mouthPreview: opts.mouthPreview,
     qLoose: true,
   });
   ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -4,7 +4,7 @@ import {
   ed, worldsFor, requestRender, mouthCorners, pivotScreen, toScreen,
 } from '../editor.js';
 import { checkpoint, discardCheckpoint } from '../history.js';
-import { hitTest, partAlphaSampler, partColorAt } from '../render.js';
+import { hitTest, partAlphaSampler, partColorAt, partPixelSampler } from '../render.js';
 import {
   apply, inv, simplifyPts, polyArea, ellipsePts, rectPts, ptsBBox, bboxIntersect, offsetPoly,
   polyCentroid, pointInPoly, transformPts, dist, clamp,
@@ -12,7 +12,7 @@ import {
 import {
   createPart, partBBox, itemBBox, deepClone, findPart, touchPart,
 } from '../model.js';
-import { createMouth } from '../mouth.js';
+import { createMouth, mouthBox, SIDE_DEPTH } from '../mouth.js';
 import { createEyes } from '../eyes.js';
 import { createBrows } from '../brows.js';
 import { h, toast } from '../ui.js';
@@ -333,6 +333,100 @@ export function centerPivot(part) {
 }
 
 // ---------------- mouth placement ----------------
+// Side views: the mouth sits on the edge of the face. Walk from (x, y) along `dir` (rest space)
+// to where the part's pixels end; returns the middle of the outline there (or the edge itself).
+function faceEdge(project, part, x, y, dir, maxDist) {
+  const px = partPixelSampler(project, part);
+  const step = Math.max(0.25, maxDist / 160);
+  const at = (d) => px(x + dir[0] * d, y + dir[1] * d);
+  let edge = null;
+  if (at(0)[3] >= 128) {
+    for (let d = 0; d <= maxDist; d += step) { if (at(d)[3] >= 128) edge = d; else break; }
+    if (edge === null || edge >= maxDist - step) return null; // never left the face
+  } else {
+    // tapped just outside: come back in
+    for (let d = 0; d >= -maxDist; d -= step) if (at(d)[3] >= 128) { edge = d; break; }
+    if (edge === null) return null;
+  }
+  // a dark outline along the edge: put the lips on its middle so they join it
+  let run = 0;
+  for (let d = edge; d > edge - maxDist * 0.3; d -= step) {
+    const [r, g, b, a] = at(d);
+    if (a < 128 || (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.4) break;
+    run += step;
+  }
+  const e = edge - run / 2;
+  return [x + dir[0] * e, y + dir[1] * e];
+}
+
+// Is (rx, ry) near the front edge of a face seen from the side? Returns { facing, x, y } or null.
+export function detectProfile(project, part, rx, ry, w) {
+  const A = partAlphaSampler(project, part);
+  const probe = w * 0.6;
+  const left = A(rx - probe, ry) >= 128, right = A(rx + probe, ry) >= 128;
+  if (left === right) return null; // face on both sides (front view) or a tiny part
+  const facing = right ? -1 : 1; // the face looks towards the empty side
+  const e = faceEdge(project, part, rx, ry, [facing, 0], w * 1.3);
+  return e ? { facing, x: e[0], y: e[1] } : null;
+}
+
+const mouthDir = (m) => {
+  const r = ((m.rot || 0) * Math.PI) / 180, f = m.facing < 0 ? -1 : 1;
+  return [Math.cos(r) * f, Math.sin(r) * f];
+};
+
+// Move a side mouth onto the edge of the face it looks out of. `far` searches across the whole part.
+export function snapMouthToEdge(part, m, far = false) {
+  if (!m || m.view !== 'side') return false;
+  const dir = mouthDir(m);
+  const from = [m.x - dir[0] * m.w * 0.6, m.y - dir[1] * m.w * 0.6];
+  const bb = partBBox(part);
+  const reach = far && bb ? Math.max(bb.w, bb.h) : m.w * 2;
+  const e = faceEdge(app.project, part, from[0], from[1], dir, reach);
+  if (!e) return false;
+  m.x = e[0];
+  m.y = e[1];
+  return true;
+}
+
+// Switch a mouth between the front view and a side view (facing 1 = right, -1 = left).
+export function setMouthView(part, view, facing = 1) {
+  const m = part && part.mouth;
+  if (!m) return;
+  checkpoint();
+  const f = facing < 0 ? -1 : 1;
+  if (view === 'side') {
+    if (m.view !== 'side') {
+      // the middle of a front mouth → its front edge; its width → how deep the side mouth goes
+      const r = ((m.rot || 0) * Math.PI) / 180;
+      m.x += Math.cos(r) * f * m.w / 2;
+      m.y += Math.sin(r) * f * m.w / 2;
+      m.w = Math.max(8, m.w * SIDE_DEPTH);
+      m.h = m.w * 0.95;
+    }
+    const turned = m.view === 'side' && (m.facing < 0 ? -1 : 1) !== f;
+    if (turned) {
+      // the face looks the other way: start from the mouth's corner, find the other edge
+      const [dx, dy] = mouthDir(m);
+      m.x -= dx * m.w;
+      m.y -= dy * m.w;
+    }
+    m.view = 'side';
+    m.facing = f;
+    snapMouthToEdge(part, m, turned);
+  } else if (m.view === 'side') {
+    const r = ((m.rot || 0) * Math.PI) / 180, back = -(m.facing < 0 ? -1 : 1) * m.w / 2;
+    m.x += Math.cos(r) * back;
+    m.y += Math.sin(r) * back;
+    m.w = m.w / SIDE_DEPTH;
+    m.h = m.w * 0.62;
+    m.view = 'front';
+  }
+  changed('mouth');
+  emit('parts');
+  requestRender();
+}
+
 export const mouth = {
   id: 'mouth', name: 'Place mouth', icon: 'mouth', key: 'm', fingerAlways: true,
   drag: null,
@@ -351,9 +445,11 @@ export const mouth = {
       const r = (-(m.rot || 0) * Math.PI) / 180;
       const lx = (rx - m.x) * Math.cos(r) - (ry - m.y) * Math.sin(r);
       const ly = (rx - m.x) * Math.sin(r) + (ry - m.y) * Math.cos(r);
-      if (ci >= 0 || (Math.abs(lx) <= m.w / 2 + 4 / ed.view.zoom && Math.abs(ly) <= m.h / 2 + 4 / ed.view.zoom)) {
+      const [x0, y0, x1, y1] = mouthBox(m);
+      const pad = 4 / ed.view.zoom;
+      if (ci >= 0 || (lx >= x0 - pad && lx <= x1 + pad && ly >= y0 - pad && ly <= y1 + pad)) {
         checkpoint();
-        this.drag = { part, world, mode: ci >= 0 ? 'resize' : 'move', off: [m.x - rx, m.y - ry] };
+        this.drag = { part, world, mode: ci >= 0 ? 'resize' : 'move', corner: ci, off: [m.x - rx, m.y - ry], moved: false };
         return;
       }
     }
@@ -367,12 +463,24 @@ export const mouth = {
     if (!part.mouth) {
       const bb = partBBox(part);
       const w = clamp(bb ? bb.w * 0.3 : 60, 16, 400);
+      // a face seen from the side? (the tap is near an edge with nothing beyond it)
+      const prof = detectProfile(app.project, part, rx, ry, w);
+      if (prof) {
+        part.mouth = createMouth(prof.x, prof.y, clamp(w * SIDE_DEPTH, 10, 220), 'side', prof.facing);
+        const skin = partColorAt(app.project, part, prof.x - prof.facing * part.mouth.w * 1.1, prof.y);
+        if (skin) { part.mouth.patch = skin; part.mouth.patchOn = true; }
+        toast(`Side view: the mouth opens on the edge of the face, looking ${prof.facing > 0 ? 'right' : 'left'}. Change it in the bar above if that’s wrong.`, 5000);
+        emit('parts');
+        changed('mouth');
+        this.drag = { part, world, mode: 'move', corner: -1, off: [part.mouth.x - rx, part.mouth.y - ry], moved: false };
+        return;
+      }
       part.mouth = createMouth(rx, ry, w);
       const skin = partColorAt(app.project, part, rx - w * 0.8, ry);
       if (skin) { part.mouth.patch = skin; part.mouth.patchOn = true; }
       emit('parts');
     }
-    this.drag = { part, world, mode: 'move', off: [part.mouth.x - rx, part.mouth.y - ry] };
+    this.drag = { part, world, mode: 'move', corner: -1, off: [part.mouth.x - rx, part.mouth.y - ry], moved: false };
     this.move(p);
   },
   move(p) {
@@ -380,6 +488,7 @@ export const mouth = {
     if (!d) return;
     const m = d.part.mouth;
     const [rx, ry] = apply(inv(d.world), p.x, p.y);
+    d.moved = true;
     if (d.mode === 'move') {
       m.x = rx + d.off[0];
       m.y = ry + d.off[1];
@@ -387,15 +496,28 @@ export const mouth = {
       const r = (-(m.rot || 0) * Math.PI) / 180;
       const lx = (rx - m.x) * Math.cos(r) - (ry - m.y) * Math.sin(r);
       const ly = (rx - m.x) * Math.sin(r) + (ry - m.y) * Math.cos(r);
-      m.w = Math.max(8, Math.abs(lx) * 2);
-      m.h = Math.max(6, Math.abs(ly) * 2);
+      if (m.view === 'side') {
+        // back corners set how deep the mouth goes; any corner sets how far it opens
+        const f = m.facing < 0 ? -1 : 1;
+        const back = f > 0 ? d.corner === 0 || d.corner === 3 : d.corner === 1 || d.corner === 2;
+        if (back) m.w = Math.max(8, Math.abs(lx));
+        m.h = Math.max(6, ly > 0 ? ly / 0.9 : -ly / 0.5);
+      } else {
+        m.w = Math.max(8, Math.abs(lx) * 2);
+        m.h = Math.max(6, Math.abs(ly) * 2);
+      }
     }
   },
   up() {
-    if (!this.drag) return;
+    const d = this.drag;
+    if (!d) return;
     this.drag = null;
+    // a side mouth dropped near the face's edge sits right on it
+    if (d.mode === 'move' && d.moved && d.part.mouth && d.part.mouth.view === 'side') snapMouthToEdge(d.part, d.part.mouth);
     changed('mouth');
     emit('parts');
+    requestRender();
   },
   cancel() { this.drag = null; },
 };
+

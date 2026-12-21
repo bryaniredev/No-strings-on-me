@@ -6,7 +6,7 @@ import {
   h, colorControl, paletteControl, sliderControl, toggleControl, segControl, iconBtn, toast,
 } from './ui.js';
 import { flipContent, centerContent } from './tools/draw.js';
-import { centerPivot, makeWheel } from './tools/rig.js';
+import { centerPivot, makeWheel, setMouthView } from './tools/rig.js';
 import { curve } from './tools/curve.js';
 import { eyesTool } from './tools/eyestool.js';
 import { browsTool } from './tools/browstool.js';
@@ -19,6 +19,14 @@ import { setKey } from './anim.js';
 import { getPose } from './scene.js';
 import { currentFrame } from './app.js';
 import { addPart } from './panels.js';
+
+// Which way a mouth faces: the front view, or a side view looking left / right.
+export const MOUTH_VIEWS = [
+  { value: 'front', label: 'Front', title: 'The character faces you' },
+  { value: 'left', label: '◀ Side', title: 'Side view, looking left' },
+  { value: 'right', label: 'Side ▶', title: 'Side view, looking right' },
+];
+export const mouthViewValue = (m) => (m.view === 'side' ? (m.facing < 0 ? 'left' : 'right') : 'front');
 
 export function setTool(id) {
   app.tools[app.mode] = id;
@@ -148,13 +156,15 @@ function buildOptions() {
       const m = part && part.mouth;
       if (m) {
         const upd = (k) => (v) => { m[k] = v; changed('mouth'); requestRender(); };
-        add(segControl(MOUTH_STYLES.map((st) => ({ value: st.id, label: st.name })), m.style, upd('style')),
+        add(segControl(MOUTH_VIEWS, mouthViewValue(m), (v) => { setMouthView(part, v === 'front' ? 'front' : 'side', v === 'left' ? -1 : 1); buildOptions(); }),
+          sep(),
+          segControl(MOUTH_STYLES.map((st) => ({ value: st.id, label: st.name })), m.style, upd('style')),
           colorControl('Lines', m.line, upd('line')),
           colorControl('Inside', m.inner, upd('inner')),
           toggleControl('Skin patch', m.patchOn, (v) => { upd('patchOn')(v); buildOptions(); }),
           m.patchOn ? colorControl('', m.patch, upd('patch')) : null,
           sliderControl('Tilt', m.rot || 0, -45, 45, 1, upd('rot'), (v) => `${v}°`));
-      } else add(h('span', { class: 'ob-tip' }, 'Tap the face where the mouth should go. Then add a voice in the timeline (mic button) for automatic lip-sync.'));
+      } else add(h('span', { class: 'ob-tip' }, 'Tap the face where the mouth should go (for a face drawn from the side, tap near the front edge). Then add a voice in the timeline (mic button) for automatic lip-sync.'));
     }
     if (id === 'eyes') {
       const sel = eyesTool.selected();

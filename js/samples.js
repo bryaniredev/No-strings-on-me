@@ -96,6 +96,64 @@ export function buildKid(project, {
   return L;
 }
 
+// The kid seen from the side, looking right. Its mouth is a side-view mouth on the edge of the
+// face, so it lip-syncs in profile; one eye and one eyebrow.
+export function buildKidSide(project, {
+  cx = 400, gy = 640, name = 'Kid (side)', hairColor = '#6b4226', shirt = '#2bb3a6', stripe = '#ffffff',
+  pants = '#2f6fd6', shoes = '#ffffff', skin = '#f6d0a8',
+} = {}) {
+  const L = createLayer(project, name);
+  const s = (x) => cx + x;
+  const y = (v) => gy - 640 + v;
+  const P = (pts) => pts.map((v, i) => (i % 2 ? y(v) : s(v)));
+  const shoe = (dx) => shape(P([-24 + dx, 628, -22 + dx, 608, 16 + dx, 606, 34 + dx, 616, 32 + dx, 628]), shoes, 3, true);
+  const legB = part('Leg back', null, [s(-6), y(558)], [box(s(-20), y(554), 32, 58, 4, pants), shoe(-4)]);
+  const legF = part('Leg front', null, [s(-2), y(558)], [box(s(-14), y(554), 32, 58, 4, pants), shoe(4)]);
+  const torso = P([-34, 410, 30, 410, 40, 560, -42, 560]);
+  const bandAt = (y0, y1) => shape(P([-34 - (y0 - 410) * 0.05 + 1, y0, 30 + (y0 - 410) * 0.067 - 1, y0, 30 + (y1 - 410) * 0.067 - 1, y1, -34 - (y1 - 410) * 0.05 + 1, y1]), stripe, 0, false);
+  const body = part('Body', null, [s(0), y(500)], [
+    shape(torso, shirt, 3, false), bandAt(452, 466), bandAt(490, 504), shape(torso, null, 3, false),
+  ]);
+  const arm = part('Arm', null, [s(-2), y(428)], [
+    shape(P([-6, 470, 10, 470, 18, 510, -2, 514]), skin, 3, false),
+    oval(s(8), y(518), 14, 14, skin),
+    shape(P([-16, 418, 12, 418, 14, 476, -10, 478]), shirt, 3, false),
+  ]);
+  // profile head: round at the back, a fairly straight front from forehead to chin
+  const headPts = P([0, 246, 44, 252, 70, 282, 80, 318, 80, 350, 78, 366, 77, 382, 76, 398, 68, 412, 46, 420,
+    10, 420, -30, 408, -62, 384, -84, 350, -88, 312, -74, 274, -42, 252]);
+  const head = part('Head', null, [s(0), y(410)], [
+    shape(P([72, 336, 100, 362, 92, 372, 72, 372]), skin, 3, true), // nose (the head covers its back)
+    shape(headPts, skin, 3, true),
+    shape(P([68, 286, 58, 246, 36, 264, 22, 224, 2, 254, -18, 222, -34, 256, -58, 232, -62, 266, -92, 262, -80, 292,
+      -98, 306, -86, 324, -94, 350, -74, 342, -66, 312, -42, 288, 0, 278, 40, 280]), hairColor, 3, false),
+    oval(s(-24), y(340), 11, 15, skin, 2.5), // ear
+    line(P([-27, 332, -20, 338, -26, 348]), 2),
+    oval(s(48), y(330), 12, 18, '#ffffff', 2.5),
+    oval(s(54), y(334), 4.5, 4.5, OUT, 0),
+  ]);
+  for (const q of [legB, legF, arm, head]) q.parentId = body.id;
+  head.mouth = createMouth(s(77), y(388), 30, 'side', 1);
+  head.mouth.patch = skin;
+  const eyes = createEyes();
+  eyes.lid = skin;
+  eyes.lash = OUT;
+  eyes.list.push(eyeFromPoly(ellipsePts(s(48), y(330), 10.75, 16.75, 36), {
+    px: s(54), py: y(334), pr: 4.5, pupil: OUT, white: '#ffffff', lw: 2.5,
+  }));
+  head.eyes = eyes;
+  const brows = createBrows();
+  brows.color = hairColor;
+  brows.weight = 0.2;
+  const brow = makeBrow(s(50), y(303), 28, -4);
+  brow.arch = 0.14;
+  brows.list.push(brow);
+  head.brows = brows;
+  L.parts.push(legB, body, legF, arm, head);
+  autoOrigin(L);
+  return L;
+}
+
 function ellipseArc(cx, cy, rx, ry, a0, a1, n) {
   const out = [];
   for (let i = 0; i <= n; i++) {
@@ -163,6 +221,7 @@ export function buildScenery(project) {
 export const SAMPLES = [
   { id: 'kid', name: 'Kid (rigged, talks)', tip: 'Switch to Animate and drag the arms, legs or head.', build: (p) => ({ layer: buildKid(p) }) },
   { id: 'kid2', name: 'Kid with puffs', tip: 'Switch to Animate and drag the arms, legs or head.', build: (p) => ({ layer: buildKid(p, { name: 'Kid 2', hair: 'puffs', hairColor: '#2a1a12', shirt: '#f08a24', stripe: '#f6d23b', pants: '#7a4fc9', shoes: '#e23b3b', skin: '#a56a43' }) }) },
+  { id: 'kidside', name: 'Kid side view (talks in profile)', tip: 'Add a voice and pick this kid as the speaker: the side-view mouth lip-syncs.', build: (p) => ({ layer: buildKidSide(p) }) },
   { id: 'car', name: 'Car (rolling wheels)', tip: 'In Animate, drag the car body: the wheels roll by themselves.', build: (p) => ({ layer: buildCar(p) }) },
   { id: 'scenery', name: 'Sunny background', tip: 'The background is locked so it does not get in the way.', build: (p) => ({ layer: buildScenery(p) }) },
 ];

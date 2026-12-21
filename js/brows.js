@@ -246,8 +246,10 @@ export function drawBrows(ctx, brows, part, opts) {
   if (!brows || !brows.list.length) return;
   const v = opts.rest ? NEUTRAL : browsNow(brows, opts.frame, opts.overrides);
   const mid = browsMidX(brows, part);
+  // seen from the side, a brow's inner end is the one towards the nose
+  const profile = part && part.mouth && part.mouth.view === 'side' ? (part.mouth.facing < 0 ? -1 : 1) : 0;
   for (const b of brows.list) {
-    const side = b.cx < mid ? -1 : 1;
+    const side = profile ? -profile : b.cx < mid ? -1 : 1;
     const m = browMatrix(b, side, v);
     ctx.save();
     ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);

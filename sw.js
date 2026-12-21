@@ -1,5 +1,5 @@
 // Offline support: network first (so updates arrive immediately), cache as fallback.
-const CACHE = 'nsom-v5';
+const CACHE = 'nsom-v6';
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

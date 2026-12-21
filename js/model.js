@@ -181,6 +181,7 @@ export function transformMouth(mouth, m) {
   const a = matAngle(m);
   mouth.rot = det(m) < 0 ? a - (mouth.rot || 0) + 180 : (mouth.rot || 0) + a;
   mouth.rot = ((mouth.rot % 360) + 540) % 360 - 180;
+  if (det(m) < 0 && mouth.view === 'side') mouth.facing = (mouth.facing || 1) < 0 ? 1 : -1; // mirrored: looks the other way
 }
 
 export function transformPartGeometry(part, m, { keys = false } = {}) {

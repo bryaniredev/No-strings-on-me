@@ -13,7 +13,7 @@ import {
   toggleControl, numberControl, colorControl,
 } from './ui.js';
 import { requestRender, partWorld } from './editor.js';
-import { nextPartName, makeWheel, centerPivot } from './tools/rig.js';
+import { nextPartName, makeWheel, centerPivot, setMouthView } from './tools/rig.js';
 import { createMouth } from './mouth.js';
 import { translateM } from './geom.js';
 import { getPose } from './scene.js';
@@ -326,6 +326,15 @@ function mouthProps(layer, part) {
     g.append(h('div', { class: 'prop-row' },
       h('button', { class: 'btn small', onclick: () => { app.mode = 'rig'; app.tools.rig = 'mouth'; emit('mode'); } }, 'Adjust mouth'),
       h('button', { class: 'btn small danger', onclick: () => { checkpoint(); part.mouth = null; changed('mouth'); emit('parts'); } }, 'Remove')));
+    const m = part.mouth;
+    g.append(h('div', { class: 'prop-row' }, h('span', { class: 'ctl-label' }, 'Faces'),
+      segControl([
+        { value: 'front', label: 'Front' },
+        { value: 'left', label: '◀ Side' },
+        { value: 'right', label: 'Side ▶' },
+      ], m.view === 'side' ? (m.facing < 0 ? 'left' : 'right') : 'front',
+      (v) => { setMouthView(part, v === 'front' ? 'front' : 'side', v === 'left' ? -1 : 1); queueProps(); })));
+    if (m.view === 'side') g.append(h('p', { class: 'help-text' }, 'Side view: the mouth opens on the edge of the face, like a jaw. Turning the character around flips it too.'));
     const clips = app.project.audio.filter((c) => c.speaker === layer.id);
     g.append(h('p', { class: 'help-text' }, clips.length
       ? `Lip-syncing to ${clips.length} voice clip${clips.length > 1 ? 's' : ''}.`
